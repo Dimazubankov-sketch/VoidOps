@@ -1,0 +1,516 @@
+@import "tailwindcss";
+/* ===========================================================================
+   VOIDEX design tokens
+   Grey = free / inactive space. White = working surface. Violet = accent only.
+   =========================================================================== */
+:root {
+  --background: #ececed;         /* the "desk": free, inactive space */
+  --background-deep: #e3e3e6;    /* recessed areas (window gutters, rails) */
+  --surface: #ffffff;            /* interactive working surfaces */
+  --surface-secondary: #f5f5f7;  /* inputs, insets, grouped rows */
+  --surface-hover: #efeff2;
+  --primary: #6c5cff;            /* VOIDEX violet */
+  --primary-hover: #5b4af0;
+  --primary-soft: #efedff;
+  --primary-strong: #4b3ce0;
+  --brand-from: #9a7cff;         /* brand gradient (logo) */
+  --brand-to: #3f55f0;
+  --text: #17171b;
+  --text-secondary: #6a6a73;
+  --text-tertiary: #9a9aa3;
+  --border: #e4e4e8;
+  --border-strong: #d4d4da;
+  --danger: #e5484d;
+  --danger-soft: #fdecec;
+  --success: #1fa971;
+  --success-soft: #e6f6ef;
+  --warning: #d98a00;
+  --warning-soft: #fff4e0;
+
+  --shadow-tile: 0 1px 1px rgba(20, 20, 40, 0.03), 0 6px 16px rgba(20, 20, 40, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-surface: 0 1px 2px rgba(16, 16, 22, 0.04), 0 10px 30px rgba(16, 16, 22, 0.06);
+  --shadow-window: 0 2px 6px rgba(16, 16, 22, 0.06), 0 24px 64px rgba(16, 16, 22, 0.16);
+  --shadow-float: 0 12px 40px rgba(16, 16, 22, 0.18);
+  --glow-primary: 0 8px 24px rgba(108, 92, 255, 0.35);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* Glass: ONE material for the system's floating UI (system bar, dock,
+     Notification Center, menus, widgets, the Vibex and Clock tab bars).
+     Step 2.15: the material of the Vibex tab bar for everything: a mostly
+     white surface through which the app or the wallpaper below is only just
+     visible (blur + saturation), a hairline edge and a soft violet shadow.
+     Three levels from Settings → Personalization → Glass effect, on <html data-glass>. */
+  --glass-bg: rgba(255, 255, 255, 0.74);
+  --glass-bg-strong: rgba(255, 255, 255, 0.84);
+  --glass-blur: 18px;
+  --glass-sat: 1.4;
+  --glass-border: rgba(255, 255, 255, 0.7);
+  --glass-edge: rgba(24, 18, 60, 0.06);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --glass-shadow: 0 10px 30px -14px rgba(40, 28, 110, 0.32), 0 2px 8px -4px rgba(40, 28, 110, 0.12);
+  --glass-tile: linear-gradient(145deg, rgba(240, 238, 255, 0.74) 0%, rgba(226, 229, 250, 0.52) 100%);
+  --glass-scrim: rgba(30, 30, 40, 0.12);
+  --glass-scrim-blur: 12px;
+
+  color-scheme: light;
+}
+
+:root[data-glass="medium"] {
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-bg-strong: rgba(255, 255, 255, 0.92);
+  --glass-blur: 14px;
+  --glass-sat: 1.4;
+  --glass-tile: linear-gradient(145deg, rgba(242, 240, 255, 0.92) 0%, rgba(232, 234, 251, 0.86) 100%);
+  --glass-scrim-blur: 6px;
+}
+
+:root[data-glass="off"] {
+  --glass-bg: var(--surface);
+  --glass-bg-strong: var(--surface);
+  --glass-blur: 0px;
+  --glass-sat: 1;
+  --glass-border: var(--border);
+  --glass-edge: rgba(20, 20, 40, 0.04);
+  --glass-highlight: inset 0 0 0 0 transparent;
+  --glass-shadow: 0 8px 24px rgba(20, 20, 40, 0.1);
+  --glass-tile: #ecebf7;
+  --glass-scrim: rgba(30, 30, 40, 0.22);
+  --glass-scrim-blur: 0px;
+}
+
+/* Step 2.5 — dark theme: the same tokens, night values. Set on <html data-theme="dark">
+   (Settings → Personalization: light / dark / system). The wallpaper keeps its own
+   colours; only the material on top of it darkens. */
+:root[data-theme="dark"] {
+  --background: #121218;
+  --background-deep: #0c0c11;
+  --surface: #1c1c25;
+  --surface-secondary: #252530;
+  --surface-hover: #2d2d3a;
+  --primary: #7f72ff;
+  --primary-hover: #9387ff;
+  --primary-soft: rgba(127, 114, 255, 0.18);
+  --primary-strong: #b9b1ff;
+  --text: #ededf3;
+  --text-secondary: #a9a9b8;
+  --text-tertiary: #7c7c8f;
+  --border: #2f2f3c;
+  --border-strong: #41414f;
+  --danger: #ff6b70;
+  --danger-soft: rgba(255, 107, 112, 0.16);
+  --success: #3fd093;
+  --success-soft: rgba(63, 208, 147, 0.15);
+  --warning: #f2ad3a;
+  --warning-soft: rgba(242, 173, 58, 0.15);
+
+  --shadow-tile: 0 1px 1px rgba(0, 0, 0, 0.25), 0 6px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-window: 0 2px 6px rgba(0, 0, 0, 0.35), 0 24px 64px rgba(0, 0, 0, 0.55);
+  --shadow-float: 0 12px 40px rgba(0, 0, 0, 0.5);
+
+  /* Dark glass: the dark Vibex tab bar: smoky, the wallpaper only just shows through. */
+  --glass-bg: rgba(30, 30, 40, 0.72);
+  --glass-bg-strong: rgba(30, 30, 40, 0.84);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-edge: rgba(255, 255, 255, 0.07);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.7);
+  --glass-tile: linear-gradient(145deg, rgba(64, 60, 96, 0.62) 0%, rgba(44, 44, 64, 0.5) 100%);
+  --glass-scrim: rgba(0, 0, 0, 0.3);
+  color-scheme: dark;
+}
+:root[data-theme="dark"][data-glass="medium"] {
+  --glass-bg: rgba(30, 30, 40, 0.86);
+  --glass-bg-strong: rgba(30, 30, 40, 0.92);
+  --glass-tile: linear-gradient(145deg, rgba(54, 52, 80, 0.9) 0%, rgba(40, 40, 58, 0.86) 100%);
+}
+:root[data-theme="dark"][data-glass="off"] {
+  --glass-bg: var(--surface);
+  --glass-bg-strong: var(--surface);
+  --glass-border: var(--border);
+  --glass-tile: #2a2a3a;
+  --glass-scrim: rgba(0, 0, 0, 0.45);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-background-deep: var(--background-deep);
+  --color-surface: var(--surface);
+  --color-surface-secondary: var(--surface-secondary);
+  --color-surface-hover: var(--surface-hover);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-strong: var(--primary-strong);
+  --color-text: var(--text);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-tertiary: var(--text-tertiary);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+
+  /* Voidex Notes UI kit (packages/notes, shadcn-style names) on VOIDEX tokens. */
+  --color-foreground: var(--text);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--surface-secondary);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--surface-secondary);
+  --color-muted-foreground: var(--text-secondary);
+  --color-accent: var(--primary-soft);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--danger);
+  --color-input: var(--border);
+  --color-ring: var(--primary);
+  --color-sidebar: var(--surface-secondary);
+  --color-sidebar-foreground: var(--text);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-accent: var(--primary-soft);
+  --color-sidebar-accent-foreground: var(--text);
+  --color-sidebar-ring: var(--primary);
+  --color-sidebar-primary: var(--primary);
+  --color-sidebar-primary-foreground: #ffffff;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text", "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --shadow-tile: var(--shadow-tile);
+  --shadow-surface: var(--shadow-surface);
+  --shadow-window: var(--shadow-window);
+  --shadow-float: var(--shadow-float);
+  --shadow-glow: var(--glow-primary);
+
+  --ease-out-soft: var(--ease-out);
+}
+
+@layer base {
+* {
+  border-color: var(--border);
+  -webkit-tap-highlight-color: transparent;
+  /* A4: no double-tap zoom of the shell anywhere (touch-action is not inherited, scroll areas reset it).
+     Utilities (touch-none, touch-pan-y, …) still win: they are in a later layer. */
+  touch-action: manipulation;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html {
+  /* The OS owns scrolling; pages never scroll as a whole. */
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--background);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+/* Content people read or copy stays selectable. */
+input,
+textarea,
+[data-selectable] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+button {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+}
+
+.scroll-area {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.scroll-area::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.scroll-area::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+.vx-glass,
+.vx-glass-strong,
+.vx-glass-tile {
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), 0 0 0 0.5px var(--glass-edge), var(--glass-shadow);
+}
+.vx-glass { background: var(--glass-bg); }
+/* Browsers without backdrop-filter: a solid enough surface so text stays readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .vx-glass { background: rgba(255, 255, 255, 0.86); }
+  .vx-glass-strong { background: rgba(255, 255, 255, 0.92); }
+}
+/* The search field inside the dock's glass: a quiet inset, not a second panel. */
+/*
+ * Step 2.5.1: the dock search is a plain input field — opaque, never glass,
+ * whatever the dock / glass settings: white with a hairline border and a
+ * soft shadow; in the dark theme the semantic dark field colour.
+ */
+.vx-dock-field {
+  --field-bg: #ffffff;
+  --field-border: rgba(20, 20, 40, 0.1);
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  box-shadow: 0 1px 2px rgba(20, 20, 40, 0.06), 0 2px 8px -4px rgba(20, 20, 40, 0.08);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.vx-dock-field:focus-within { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+
+/*
+ * System UI graphics (app icons, the dock, widgets, logos, decorative art) are
+ * not content: no "Save image" / drag-out / callout on long press. User content
+ * (Vibex pictures, mail images, attachments) is not marked and keeps working.
+ */
+[data-system-ui],
+[data-system-ui] img,
+[data-system-ui] svg,
+img[data-system-asset] {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+img[data-system-asset] { pointer-events: none; }
+.vx-glass-strong { background: var(--glass-bg-strong); }
+.vx-glass-tile { background: var(--glass-tile); box-shadow: 0 0 0 0.5px var(--glass-edge), var(--shadow-tile); }
+.vx-glass-scrim {
+  background: var(--glass-scrim);
+  -webkit-backdrop-filter: blur(var(--glass-scrim-blur));
+  backdrop-filter: blur(var(--glass-scrim-blur));
+}
+
+.brand-gradient {
+  background: linear-gradient(135deg, var(--brand-from), var(--primary) 45%, var(--brand-to));
+}
+
+/* Dark theme: the few light surfaces written as white keep reading as surfaces. */
+:root[data-theme="dark"] .bg-white { background-color: var(--surface); }
+:root[data-theme="dark"] .bg-white\/90,
+:root[data-theme="dark"] .bg-white\/85,
+:root[data-theme="dark"] .bg-white\/80,
+:root[data-theme="dark"] .bg-white\/75 { background-color: rgb(28 28 37 / 0.85); }
+:root[data-theme="dark"] .bg-white\/70,
+:root[data-theme="dark"] .bg-white\/60,
+:root[data-theme="dark"] .bg-white\/55,
+:root[data-theme="dark"] .bg-white\/50 { background-color: rgb(40 40 52 / 0.6); }
+:root[data-theme="dark"] .border-white,
+:root[data-theme="dark"] .border-white\/80,
+:root[data-theme="dark"] .border-white\/70,
+:root[data-theme="dark"] .border-white\/60,
+:root[data-theme="dark"] .border-white\/50 { border-color: rgb(255 255 255 / 0.1); }
+:root[data-theme="dark"] .vx-dock-field { --field-bg: var(--surface-secondary); --field-border: var(--border-strong); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-theme="dark"] .vx-glass { background: rgba(28, 28, 37, 0.9); }
+  :root[data-theme="dark"] .vx-glass-strong { background: rgba(28, 28, 37, 0.95); }
+}
+:root[data-theme="dark"] .vx-lock-card {
+  background: rgba(28, 26, 40, 0.62);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 24px 60px -24px rgba(0, 0, 0, 0.6);
+}
+:root[data-theme="dark"] .vx-remove-card {
+  background:
+    radial-gradient(120% 70% at 85% 0%, rgba(127, 114, 255, 0.3), transparent 60%),
+    linear-gradient(180deg, rgba(32, 30, 44, 0.92) 0%, rgba(24, 24, 34, 0.95) 100%);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+:root[data-theme="dark"] .vx-remove-icon { background: linear-gradient(145deg, rgba(60, 56, 90, 0.9), rgba(40, 38, 60, 0.8)); border-color: rgba(255, 255, 255, 0.12); }
+:root[data-theme="dark"] .vx-remove-apps { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.08); }
+
+#root {display:flex;flex-direction:column;background:var(--surface);height:100dvh;padding-top:var(--safe-top)}
+button {cursor:pointer}
+@media(max-width:899px){input,textarea{font-size:16px!important}}
+/* ---------------------------------------------------------------------------
+   Motion primitives (CSS for micro-interactions; motion/react for layout)
+--------------------------------------------------------------------------- */
+.pressable {
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out), box-shadow 200ms var(--ease-out),
+    color 160ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+.pressable:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+@keyframes vx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes vx-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+@keyframes vx-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes vx-glow {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+@keyframes vx-check {
+  from { stroke-dashoffset: 30; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes vx-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes vx-shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+
+/*
+ * Step 2.7 — one search field for the whole system (VoidexSearchField):
+ * a rounded pill, a soft solid background and a clean 1px border. Not
+ * glass. "Фон поиска" (Settings → Personalization) picks the system
+ * background (follows the theme) or white.
+ */
+:root {
+  --search-bg: #f3f2f8;
+  --search-bg-focus: #ffffff;
+  --search-border: rgba(98, 84, 170, 0.14);
+  --search-border-focus: color-mix(in srgb, var(--primary) 46%, transparent);
+  --search-text: var(--text);
+  --search-placeholder: #8f8aa6;
+  --search-icon: #8a82aa;
+  --search-shadow: 0 1px 2px rgba(40, 30, 110, 0.05);
+}
+:root[data-theme="dark"] {
+  --search-bg: #23222e;
+  --search-bg-focus: #282734;
+  --search-border: rgba(190, 182, 255, 0.14);
+  --search-placeholder: #8d8aa3;
+  --search-icon: #a39fc0;
+  --search-shadow: none;
+}
+/* White: white in both themes, with dark text so it always reads. */
+:root[data-search="white"] {
+  --search-bg: #ffffff;
+  --search-bg-focus: #ffffff;
+  --search-border: rgba(80, 70, 140, 0.16);
+  --search-text: #17171b;
+  --search-placeholder: #8a879b;
+  --search-icon: #7c7699;
+  --search-shadow: 0 1px 2px rgba(40, 30, 110, 0.06);
+}
+:root[data-theme="dark"][data-search="white"] {
+  --search-border: rgba(255, 255, 255, 0.4);
+  --search-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.vx-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border-radius: 999px;
+  background: var(--search-bg);
+  border: 1px solid var(--search-border);
+  box-shadow: var(--search-shadow);
+  color: var(--search-text);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+.vx-search:focus-within {
+  background: var(--search-bg-focus);
+  border-color: var(--search-border-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+.vx-search > svg {
+  flex: none;
+  color: var(--search-icon);
+}
+.vx-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--search-text);
+  caret-color: var(--primary);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.vx-search input::placeholder {
+  color: var(--search-placeholder);
+}
+.vx-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.vx-search-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 999px;
+  color: var(--search-icon);
+}
+.vx-search-clear:hover {
+  background: color-mix(in srgb, var(--search-icon) 14%, transparent);
+}
+.vx-search-sm { height: 36px; padding: 0 6px 0 12px; font-size: 14px; }
+.vx-search-md { height: 42px; padding: 0 7px 0 14px; font-size: 15px; }
+.vx-search-lg { height: 48px; padding: 0 8px 0 16px; font-size: 16px; }
+.vx-search-sm > svg { width: 16px; height: 16px; }
+.vx-search-md > svg, .vx-search-lg > svg { width: 18px; height: 18px; }
+.vx-search-sm .vx-search-clear { width: 26px; height: 26px; }
+.vx-search-md .vx-search-clear, .vx-search-lg .vx-search-clear { width: 30px; height: 30px; }
+.vx-search[data-appearance="white"] {
+  --search-bg: #ffffff;
+  --search-bg-focus: #ffffff;
+  --search-border: rgba(80, 70, 140, 0.16);
+  --search-text: #17171b;
+  --search-placeholder: #8a879b;
+  --search-icon: #7c7699;
+}
+
+.vx-app-bg {background:var(--surface)}
