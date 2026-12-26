@@ -1,3 +1,5 @@
+import {Panels,Brand,AccountButton} from "./panels"
+import {useThreadList} from "./data"
 import { useEffect, useRef, useState } from "react";
 import { MailSearchBar } from "./search-mode";
 import { AnimatePresence, motion, useMotionValue } from "motion/react";
@@ -47,6 +49,7 @@ function MailShell() {
   return (
     <div className="relative flex min-h-0 flex-1 overflow-hidden" data-testid="mail-app">
       {ff === "desktop" ? <DesktopMail /> : <MobileMail />}
+      <Panels/>
       <AnimatePresence>
         <Composer />
       </AnimatePresence>
@@ -62,18 +65,28 @@ function SelectedThreadToolbar({ threadId }: { threadId: string }) {
   return <ThreadToolbar threadIds={[threadId]} starred={starred} unread={unread} />;
 }
 
-function SelectionBar() {
+export function SelectionBar() {
   const t = useT();
   const selection = useMail((s) => s.selection);
   const clear = useMail((s) => s.clearSelection);
+  const view=useMail(s=>s.view),q=useMail(s=>s.query),toggle=useMail(s=>s.toggleSelect)
+  const list=useThreadList(view,q)
+  const rows=list.data?.pages.flatMap(p=>p.items)||[]
+  const chosen=rows.filter(x=>selection.includes(x.id))
   if (!selection.length) return null;
   return (
-    <div className="flex h-12 shrink-0 items-center gap-1 border-b bg-primary-soft/60 px-2 animate-fade-up">
+    <div className="flex flex-wrap shrink-0 items-center gap-1 bg-primary-soft/60 px-2 py-1 text-primary animate-fade-up">
       <IconButton label={t("common.close")} size="sm" onClick={clear}>
         <RiCloseLine className="size-5" />
       </IconButton>
       <span className="flex-1 text-[14px] font-semibold text-primary-strong">{selection.length}</span>
-      <ThreadToolbar threadIds={selection} compact />
+      <ThreadToolbar threadIds={selection} unread={chosen.some(x=>x.unread)} starred={chosen.every(x=>x.starred)} compact />
+      <button className="w-full text-left px-3 py-1 text-sm" onClick={async()=>{
+        if(chosen.length===rows.length&&!list.hasNextPage)return clear()
+        let result=list
+        while(result.hasNextPage){result=await result.fetchNextPage();if(result.isError)return}
+        for(const x of result.data?.pages.flatMap(p=>p.items)||[])if(!selection.includes(x.id))toggle(x.id)
+      }}>{chosen.length===rows.length&&!list.hasNextPage?"Снять выделение":"Выбрать все"}</button>
     </div>
   );
 }
@@ -93,29 +106,13 @@ function DesktopMail() {
   const threadId = useMail((s) => s.threadId);
   return (
     <>
-      <aside className="flex w-[248px] shrink-0 flex-col border-r bg-surface-secondary/60">
-        <WindowHeader menu={false}>
-          <span className="flex items-center gap-2 pl-1.5">
-            <MailGlyph className="size-9" />
-            <span className="text-[15px] font-semibold">{t("mail.title")}</span>
-          </span>
-        </WindowHeader>
-        <div className="px-3 pb-3">
-          <ComposeButton />
-        </div>
-        <div className="scroll-area flex-1 px-2">
-          <FolderNav />
-        </div>
-        <div className="border-t px-4 py-3">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-text-tertiary">{t("mail.address")}</div>
-          <div className="truncate text-[13px] text-text-secondary" data-selectable>
-            {me.mailAddress}
-          </div>
-        </div>
+      <aside className="flex w-[272px] shrink-0 flex-col border-r bg-surface-secondary/60">
+        <Brand/>
+        <div className="scroll-area flex-1 px-2"><FolderNav/></div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <WindowHeader>
-          <MailSearch />
+          <MailSearch /><AccountButton/><div className="ml-auto"><ComposeButton /></div>
         </WindowHeader>
         <div className="flex min-h-0 flex-1">
           <section className="flex w-[380px] shrink-0 flex-col border-r">
@@ -166,16 +163,7 @@ function MobileMail() {
   // Step 2.9: the system side drawer (the folders lie under the screen, which slides right over them; no dimming).
   const folders = (
     <div className="flex min-h-0 flex-1 flex-col pt-[var(--safe-top)]" data-testid="mail-drawer-panel">
-      <div className="flex items-center gap-2 px-5 pb-3 pt-5">
-        <MailGlyph className="size-7" />
-        <div className="min-w-0">
-          <div className="text-[17px] font-semibold">{t("mail.title")}</div>
-          <div className="truncate text-[12px] text-text-secondary">{me.mailAddress}</div>
-        </div>
-      </div>
-      <div className="px-4 pb-3">
-        <ComposeButton className={cx("h-12")} />
-      </div>
+      <Brand/>
       <div className="scroll-area flex-1 px-2">
         <FolderNav />
       </div>
@@ -194,7 +182,7 @@ function MobileMail() {
           <span className="flex items-center gap-1"><MailGlyph className="size-7" /><FolderTitle /></span>
         </div>
       </div>
-      <SelectionBar />
+      {!searchMode&&<SelectionBar />}
       {/* While the search mode is open its own list shows the results; this one waits underneath, unmounted. */}
       <div className="scroll-area flex-1 pb-24">{!searchMode && <ThreadList />}</div>
 
@@ -242,4 +230,3 @@ function MobileMail() {
     </div>
   );
 }
-

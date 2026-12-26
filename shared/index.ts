@@ -18,8 +18,8 @@ export const MailListQuerySchema = z.object({
 export const MailThreadQuerySchema = z.object({ view: z.enum(MAIL_VIEWS).default("inbox") });
 
 export const MailThreadActionSchema = z.object({
-  threadIds: z.array(id).min(1).max(200),
-  action: z.enum(["archive", "trash", "restore", "delete_forever", "read", "unread", "star", "unstar", "inbox"]),
+  threadIds: z.array(id).min(1).max(2000),
+  action: z.enum(["spam", "archive", "trash", "restore", "delete_forever", "read", "unread", "star", "unstar", "inbox"]),
   view: z.enum(MAIL_VIEWS),
 });
 
@@ -58,8 +58,9 @@ export interface MailAddressDto {
 export interface MailSummaryDto {
   address: string;
   displayName: string;
-  unread: { inbox: number; archive: number; starred: number };
-  totals: { drafts: number; trash: number };
+  registered: string;
+  unread: { spam:number; inbox: number; archive: number; starred: number };
+  totals: { scheduled:number; drafts: number; trash: number };
 }
 
 export interface ThreadSummaryDto {
@@ -150,3 +151,8 @@ export const ErrorCode={
 } as const
 export type ErrorCode=typeof ErrorCode[keyof typeof ErrorCode]
 export * from "./system-senders"
+
+export interface Sender {
+ address:string; name:string; count:number; company:boolean; blocked:boolean; muted:boolean; latest:string|null
+}
+export const deliveryFolder=(registered:number, sent:number)=>sent-registered < 7*86400000 ? "spam" : "inbox";

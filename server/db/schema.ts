@@ -107,7 +107,7 @@ export const mailEntries = pgTable(
       .references(() => mailMessages.id, { onDelete: "cascade" }),
     threadId: uuid("thread_id").references(() => mailThreads.id, { onDelete: "cascade" }),
     role: text("role", { enum: ["sender", "recipient"] }).notNull(),
-    folder: text("folder", { enum: ["inbox", "sent", "drafts", "archive", "trash"] }).notNull(),
+    folder: text("folder", { enum: ["inbox", "sent", "drafts", "scheduled", "spam", "archive", "trash"] }).notNull(),
     isRead: boolean("is_read").notNull().default(false),
     isStarred: boolean("is_starred").notNull().default(false),
     /** Sort key: sent time for delivered mail, last edit for drafts. */

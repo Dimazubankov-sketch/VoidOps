@@ -13,6 +13,7 @@ async function start() {
     try {
       if (!sessionStorage.access) throw Error();
       const box = await api.get<MailSummaryDto>("/api/mail/summary");
+      sessionStorage.serverBoxes=JSON.stringify({...JSON.parse(sessionStorage.serverBoxes||"{}"),[box.address]:sessionStorage.access})
       user.id = box.address;
       user.mailAddress = box.address;
       user.firstName = box.displayName;

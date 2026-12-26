@@ -23,6 +23,14 @@ export const mailRoutes: FastifyPluginAsync = async (app) => {
   app.addContentTypeParser("application/octet-stream", { parseAs: "buffer", bodyLimit: MAIL_ATTACHMENT_MAX_BYTES }, (_req, body, done) => done(null, body));
   app.addHook("preHandler", app.authenticate);
 
+  app.get("/senders", async req=>mail.senders(req.auth!.userId));
+  app.post("/rules",async req=>mail.rules(req.auth!.userId,parse(z.object({
+    addresses:z.array(z.string().min(1).max(254)).min(1).max(500),
+    field:z.enum(["blocked","muted"]), value:z.boolean()
+  }),req.body)));
+  app.post("/profile",async req=>mail.rename(req.auth!.userId,parse(z.object({name:z.string().trim().min(1).max(60)}),req.body).name));
+  app.post("/drafts/:id/schedule",async req=>mail.schedule(req.auth!.userId,parse(idParam,req.params).id,
+    parse(z.object({at:z.string().datetime().nullable()}),req.body).at));
   app.get("/summary", async (req) => mail.summary(req.auth!.userId));
 
   app.get("/threads", async (req) => mail.list(req.auth!.userId, parse(MailListQuerySchema, req.query)));
@@ -128,4 +136,3 @@ export const mailRoutes: FastifyPluginAsync = async (app) => {
     return mail.contacts(req.auth!.userId, q);
   });
 };
-

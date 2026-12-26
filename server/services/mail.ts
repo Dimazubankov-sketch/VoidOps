@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, ne, sql, type SQL } from "drizzle-orm";
 import {
-  systemSenderByName, ErrorCode,
+  deliveryFolder, type Sender, systemSenderByName, ErrorCode,
   MAIL_ATTACHMENT_MAX_BYTES,
   MAIL_ATTACHMENTS_MAX,
   MAIL_ATTACHMENTS_TOTAL_MAX_BYTES,
@@ -58,7 +58,7 @@ const QUOTE: Record<LanguageCode, QuoteText> = {
   tr: { wrote: (w, who) => `${w} tarihinde ${who} şunu yazdı:`, fwd: "---------- İletilen ileti ----------", from: "Kimden", date: "Tarih", subject: "Konu", to: "Kime" },
 };
 
-export type ThreadAction = "archive" | "trash" | "restore" | "delete_forever" | "read" | "unread" | "star" | "unstar" | "inbox";
+export type ThreadAction = "spam" | "archive" | "trash" | "restore" | "delete_forever" | "read" | "unread" | "star" | "unstar" | "inbox";
 
 function escapeLike(s: string) {
   return s.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -207,19 +207,21 @@ export class MailService {
     return {
       address: acc.address,
       displayName: acc.displayName,
+      registered:acc.createdAt.toISOString(),
       unread: {
+        spam:by.get("spam")?.unread_threads ?? 0,
         inbox: by.get("inbox")?.unread_threads ?? 0,
         archive: by.get("archive")?.unread_threads ?? 0,
         starred: starredUnread,
       },
-      totals: { drafts: by.get("drafts")?.total ?? 0, trash: by.get("trash")?.total ?? 0 },
+      totals: { scheduled:by.get("scheduled")?.total ?? 0, drafts: by.get("drafts")?.total ?? 0, trash: by.get("trash")?.total ?? 0 },
     };
   }
 
   // ---------------------------------------------------------------- listing
 
   private viewFilter(view: MailView): SQL {
-    if (view === "starred") return and(eq(mailEntries.isStarred, true), ne(mailEntries.folder, "trash"), ne(mailEntries.folder, "drafts"))!;
+    if (view === "starred") return and(eq(mailEntries.isStarred, true), ne(mailEntries.folder, "trash"), ne(mailEntries.folder, "scheduled"), ne(mailEntries.folder, "drafts"))!;
     return eq(mailEntries.folder, view);
   }
 
@@ -235,7 +237,7 @@ export class MailService {
 
   async list(userId: string, query: { view: MailView; q?: string; cursor?: string; limit: number }): Promise<Paginated<ThreadSummaryDto>> {
     const acc = await this.accountFor(userId);
-    if (query.view === "drafts") return this.listDrafts(acc, query);
+    if (query.view === "drafts" || query.view==="scheduled") return this.listDrafts(acc, query);
 
     const cursor = decodeCursor(query.cursor);
     const where = and(eq(mailEntries.accountId, acc.id), isNull(mailEntries.deletedAt), this.viewFilter(query.view), this.searchFilter(query.q));
@@ -316,7 +318,7 @@ export class MailService {
     return { items, nextCursor };
   }
 
-  private async listDrafts(acc: Account, query: { q?: string; cursor?: string; limit: number }): Promise<Paginated<ThreadSummaryDto>> {
+  private async listDrafts(acc: Account, query: { view: MailView; q?: string; cursor?: string; limit: number }): Promise<Paginated<ThreadSummaryDto>> {
     const cursor = decodeCursor(query.cursor);
     const rows = await this.ctx.db
       .select({ e: mailEntries, m: mailMessages })
@@ -325,7 +327,7 @@ export class MailService {
       .where(
         and(
           eq(mailEntries.accountId, acc.id),
-          eq(mailEntries.folder, "drafts"),
+          eq(mailEntries.folder, query.view==="scheduled"?"scheduled":"drafts"),
           isNull(mailEntries.deletedAt),
           this.searchFilter(query.q),
           cursor ? sql`(${mailEntries.sortAt}, ${mailEntries.messageId}) < (${cursor.at.toISOString()}::timestamptz, ${cursor.id}::uuid)` : undefined,
@@ -337,7 +339,7 @@ export class MailService {
     const recipients = await this.recipientsOf(page.map((r) => r.m.id));
     const attachments = await this.attachmentsOf(page.map((r) => r.m.id));
     const items = page.map(({ e, m }) => ({
-      id: m.threadId ?? m.id,
+      id: m.id,
       draftId: m.id,
       subject: m.subject,
       snippet: m.snippet,
@@ -448,17 +450,20 @@ export class MailService {
       eq(mailEntries.accountId, acc.id),
       inArray(mailEntries.threadId, threadIds),
       isNull(mailEntries.deletedAt),
-      ne(mailEntries.folder, "drafts"),
+      ne(mailEntries.folder, "scheduled"), ne(mailEntries.folder, "drafts"),
     );
     const restoreFolder = sql`case when ${mailEntries.role} = 'sender' then 'sent' else 'inbox' end`;
     const db = this.ctx.db;
     let changed = 0;
     switch (action) {
+      case "spam":
+        changed=(await db.update(mailEntries).set({folder:"spam"}).where(and(scope,inArray(mailEntries.folder,["archive","inbox"]))).returning({id:mailEntries.id})).length;
+        break;
       case "archive":
         changed = (await db.update(mailEntries).set({ folder: "archive" }).where(and(scope, eq(mailEntries.folder, "inbox"))).returning({ id: mailEntries.id })).length;
         break;
       case "inbox":
-        changed = (await db.update(mailEntries).set({ folder: restoreFolder as unknown as MailFolder }).where(and(scope, eq(mailEntries.folder, "archive"))).returning({ id: mailEntries.id })).length;
+        changed = (await db.update(mailEntries).set({ folder: restoreFolder as unknown as MailFolder }).where(and(scope, inArray(mailEntries.folder, ["archive","spam"]))).returning({ id: mailEntries.id })).length;
         break;
       case "trash":
         changed = (await db.update(mailEntries).set({ folder: "trash" }).where(and(scope, ne(mailEntries.folder, "trash"))).returning({ id: mailEntries.id })).length;
@@ -511,7 +516,7 @@ export class MailService {
 
   // ---------------------------------------------------------------- drafts
 
-  private async ownDraft(tx: Tx, acc: Account, draftId: string, lock = false) {
+  private async ownDraft(tx: Tx, acc: Account, draftId: string, lock = false, queued=false) {
     const q = tx
       .select()
       .from(mailMessages)
@@ -519,6 +524,10 @@ export class MailService {
     const [m] = lock ? await q.for("update") : await q;
     if (!m) throw notFound("Draft");
     if (m.status !== "draft") throw fail(ErrorCode.DraftAlreadySent, "This message has already been sent.");
+    if(lock){
+      const [entry]=await tx.select().from(mailEntries).where(and(eq(mailEntries.messageId,draftId),eq(mailEntries.accountId,acc.id)));
+      if(!entry || (queued ? entry.folder!=="scheduled" : entry.folder!=="drafts")) throw notFound("Draft");
+    }
     return m;
   }
 
@@ -731,11 +740,71 @@ export class MailService {
   }
 
   /** Delivers a draft to every internal recipient atomically. */
-  async sendDraft(userId: string, draftId: string) {
+  async rename(userId:string,name:string){
+    await this.ctx.db.update(users).set({firstName:name,lastName:""}).where(eq(users.id,userId));
+    return {};
+  }
+
+  async senders(userId:string){
+    const acc=await this.accountFor(userId);
+    return (await this.ctx.db.execute<Sender & Record<string,unknown>>(sql`
+      with history as (select m.sender_address address, (array_agg(m.sender_name order by e.sort_at desc))[1] as name,
+        count(*)::int as count, bool_or(m.sender_account_id is null) as company,
+        max(e.sort_at) filter(where e.folder='inbox' and not e.is_read) as latest
+        from mail_entries e join mail_messages m on e.message_id=m.id
+        where e.account_id=${acc.id} and e.role='recipient' and e.deleted_at is null group by m.sender_address)
+      select address,coalesce(name,address) name,coalesce(count,0) count,coalesce(company,false) company,latest,
+      coalesce(muted,false) muted,coalesce(blocked,false) blocked from history
+      full join (select * from sender_rules where owner=${acc.id}) r using(address) order by count desc`)).rows;
+  }
+
+  async rules(userId:string,rule:{addresses:string[],field:"blocked"|"muted",value:boolean}){
+    const acc=await this.accountFor(userId);
+    const col=sql.identifier(rule.field);
+    await this.ctx.db.transaction(async tx=>{
+      for(const address of new Set(rule.addresses))
+        await tx.execute(sql`insert into sender_rules(owner,address,${col}) values(${acc.id},${address},${rule.value})
+          on conflict(owner,address) do update set ${col}=excluded.${col}`);
+    });
+    return {};
+  }
+
+  async schedule(userId:string,id:string,at:string|null){
+    const acc=await this.accountFor(userId);
+    return this.ctx.db.transaction(async tx=>{
+      await this.ownDraft(tx,acc,id,true,!at);
+      if(at){
+        if(!(Date.parse(at)>Date.now()))throw fail(ErrorCode.ValidationFailed,"Invalid date");
+        const rows=await tx.select().from(mailRecipients).where(eq(mailRecipients.messageId,id));
+        if(!rows.length)throw fail(ErrorCode.NoRecipients,"Missing recipients");
+        await this.resolve(tx,rows);
+      }
+      await tx.update(mailEntries).set({folder:at?"scheduled":"drafts",sortAt:at?new Date(at):this.ctx.now()})
+        .where(and(eq(mailEntries.messageId,id),eq(mailEntries.accountId,acc.id)));
+      return {};
+    })
+  }
+
+  async deliverDue(){
+    const due=await this.ctx.db.execute<{uid:string,id:string}>(sql`
+      select a.user_id uid,e.message_id id from mail_entries e join mail_accounts a on a.id=e.account_id
+      where e.folder='scheduled' and e.sort_at<=now() order by e.sort_at limit 100`);
+    for(const item of due.rows){
+      try { await this.sendDraft(item.uid,item.id,true) }
+      catch {
+        // Retain failures as editable drafts. A cancellation or reschedule wins the race.
+        await this.ctx.db.execute(sql`update mail_entries set folder='drafts',sort_at=now()
+          where message_id=${item.id} and folder='scheduled' and sort_at<=now()`);
+      }
+    }
+  }
+
+  async sendDraft(userId: string, draftId: string, queued=false) {
     const acc = await this.accountFor(userId);
     const now = this.ctx.now();
     const result = await this.ctx.db.transaction(async (tx) => {
-      const draft = await this.ownDraft(tx, acc, draftId, true);
+      const draft = await this.ownDraft(tx, acc, draftId, true,queued);
+      if(queued && !(await tx.execute(sql`select 1 from mail_entries where message_id=${draftId} and folder='scheduled' and sort_at<=now()`)).rows.length)throw notFound("Schedule");
       const recips = await tx.select().from(mailRecipients).where(eq(mailRecipients.messageId, draft.id)).orderBy(asc(mailRecipients.position));
       if (!recips.length) throw fail(ErrorCode.NoRecipients, "Add at least one recipient.");
       const resolved = await this.resolve(tx, recips.map((r) => ({ kind: r.kind, address: r.address })));
@@ -772,7 +841,9 @@ export class MailService {
         .set({ folder: selfSend ? "inbox" : "sent", isRead: !selfSend, sortAt: now, threadId })
         .where(and(eq(mailEntries.messageId, draft.id), eq(mailEntries.accountId, acc.id)));
 
-      const others = resolved.filter((r) => r.account.id !== acc.id);
+      const rules=(await tx.execute<{owner:string,blocked:boolean,muted:boolean}>(sql`select * from sender_rules where address=${acc.address}`)).rows;
+      const others = resolved.filter(r=>r.account.id!==acc.id && !rules.some(x=>x.owner===r.account.id && x.blocked));
+      const folder=deliveryFolder(acc.createdAt.getTime(),now.getTime());
       if (others.length) {
         await tx.insert(mailEntries).values(
           others.map((r) => ({
@@ -780,13 +851,13 @@ export class MailService {
             messageId: draft.id,
             threadId,
             role: "recipient" as const,
-            folder: "inbox" as const,
+            folder:folder as MailFolder,
             isRead: false,
             sortAt: now,
           })),
         );
       }
-      return { threadId: threadId!, recipientUserIds: others.map((r) => r.account.userId), snippet: draft.snippet, subject };
+      return { threadId: threadId!, recipientUserIds: others.filter(r=>folder==="inbox"&&!rules.some(x=>x.owner===r.account.id&&x.muted)).map((r) => r.account.userId), snippet: draft.snippet, subject };
     });
 
     this.ctx.events.toUser(userId, { type: "mail.changed", threadIds: [result.threadId] });
@@ -847,9 +918,12 @@ export class MailService {
         })
         .returning();
       await tx.insert(mailRecipients).values({ messageId: m!.id, kind: "to", address: to.address, name: null, accountId: to.id, position: 0 });
+      const rule=(await tx.execute<{blocked:boolean,muted:boolean}>(sql`select * from sender_rules where owner=${to.id} and address=${fromAddress}`)).rows[0];
+      if(rule?.blocked)throw fail(ErrorCode.ValidationFailed,"Sender disabled");
       await tx.insert(mailEntries).values({ accountId: to.id, messageId: m!.id, threadId: t!.id, role: "recipient", folder: "inbox", isRead: false, sortAt: now });
-      return { userId: to.userId, threadId: t!.id, messageId: m!.id };
+      return { muted:rule?.muted,userId: to.userId, threadId: t!.id, messageId: m!.id };
     });
+    if(out.muted)return out;
     this.ctx.events.toUser(out.userId, {
       type: "mail.received",
       threadId: out.threadId,
@@ -944,4 +1018,3 @@ export class MailService {
     };
   }
 }
-

@@ -6,7 +6,7 @@
  * accounts/messages exists so an external (SMTP) transport can be added later
  * without reshaping the data.
  */
-export const MAIL_FOLDERS = ["inbox", "sent", "drafts", "archive", "trash"] as const;
+export const MAIL_FOLDERS = ["inbox", "sent", "drafts", "scheduled", "spam", "archive", "trash"] as const;
 export type MailFolder = (typeof MAIL_FOLDERS)[number];
 
 /** Folders plus virtual views. */
@@ -183,4 +183,3 @@ export function makeSnippet(body: string, max = 140): string {
   }
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
-

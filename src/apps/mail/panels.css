@@ -1,0 +1,288 @@
+.vo-brand,
+.vo-links button,
+.vo-pop button,
+.vo-row,
+.vo-manage,
+.vo-exit,
+.vo-panel summary,
+.vo-filter,
+.vo-panel header {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.vo-brand {
+  padding: 24px 22px;
+  font-size: 24px;
+  letter-spacing: -1px;
+  font-weight: 600;
+  gap: 9px;
+}
+.vo-links {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.vo-links button,
+.vo-pop button {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  text-align: left;
+  border-radius: 17px;
+  font-size: 15px;
+}
+.vo-links svg {
+  color: var(--text-secondary);
+}
+.vo-links button:hover,
+.vo-pop button:hover,
+.vo-row:is(button):hover {
+  background: var(--surface-hover);
+}
+.vo-panel {
+  margin: auto;
+  width: min(100%, 510px);
+  max-width: 100%;
+  max-height: 88dvh;
+  border-radius: 30px;
+  background: var(--surface-secondary);
+  color: var(--text);
+  overscroll-behavior: contain;
+}
+.vo-panel::backdrop {
+  background: #17133151;
+  backdrop-filter: blur(3px);
+}
+.vo-panel section {
+  padding: 0 16px 32px;
+  min-height: 390px;
+  animation: vo-in 0.22s ease-out;
+}
+@keyframes vo-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.vo-panel header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  justify-content: space-between;
+  padding: 12px 4px;
+  background: var(--surface-secondary);
+}
+.vo-panel header button:first-child {
+  background: var(--surface);
+  border-radius: 50%;
+  padding: 9px;
+  box-shadow: var(--shadow-tile);
+}
+.vo-panel header button:last-child {
+  font-weight: 600;
+  color: var(--primary-strong);
+  padding: 8px;
+}
+.vo-panel h1 {
+  font-size: clamp(23px, 6.05vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.8px;
+  margin: 10px 3px 20px;
+}
+.vo-panel h3 {
+  margin: 24px 12px 8px;
+  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 600;
+}
+.vo-panel p {
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+  margin: 14px 6px;
+}
+.vo-group {
+  overflow: hidden;
+  border-radius: 24px;
+  margin: 14px 0;
+  background: var(--surface);
+}
+.vo-row {
+  width: 100%;
+  background: var(--surface);
+  text-align: left;
+  min-height: 68px;
+  padding: 15px;
+  border-radius: 21px;
+  font-weight: 550;
+  font-size: 16px;
+}
+.vo-group .vo-row {
+  border-radius: 0;
+}
+.vo-group .vo-row + .vo-row {
+  border-top: 2px solid var(--surface-secondary);
+}
+.vo-row > span:not(:first-child) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vo-row small,
+.vo-pop small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.vo-row button {
+  padding: 8px;
+}
+.vo-panel i {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  flex-shrink: 0;
+}
+.vo-panel i.green {
+  background: #cbf3db;
+  color: #196541;
+}
+.vo-panel i.blue {
+  background: #cdeaff;
+  color: #225887;
+}
+.vo-panel i.pink {
+  background: #ffdcf0;
+  color: #962f66;
+}
+.vo-manage,
+.vo-exit {
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 550;
+}
+.vo-manage {
+  margin: 0 14px 14px;
+  background: var(--primary-soft);
+  border-radius: 28px;
+  width: calc(100% - 28px);
+  min-height: 46px;
+  gap: 8px;
+}
+.vo-exit {
+  margin: 24px auto;
+  color: var(--danger);
+}
+.vo-filter,
+.vo-field,
+.vo-primary {
+  background: var(--surface);
+  padding: 13px 16px;
+  border-radius: 18px;
+  width: 100%;
+  margin: 10px 0;
+  font-size: 16px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.vo-filter input {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+}
+.vo-primary {
+  margin-top: 20px;
+  background: var(--primary);
+  color: white;
+  font-weight: 600;
+}
+.vo-primary:disabled {
+  opacity: 0.45;
+}
+.vo-panel summary {
+  padding: 13px 4px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 16px;
+}
+.vo-panel summary::-webkit-details-marker {
+  display: none;
+}
+.vo-panel details p {
+  padding-left: 45px;
+}
+.vo-switch {
+  display: block;
+  background: var(--border-strong);
+  border-radius: 18px;
+  width: 43px;
+  height: 26px;
+  padding: 3px;
+}
+.vo-switch:after {
+  content: "";
+  display: block;
+  background: white;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  transition: transform 0.2s;
+}
+.vo-switch.on {
+  background: var(--primary);
+}
+.vo-switch.on:after {
+  transform: translateX(17px);
+}
+.vo-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #1614320c;
+}
+.vo-pop {
+  position: absolute;
+  top: max(65px, var(--safe-top));
+  right: 14px;
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(24px);
+  padding: 10px;
+  border-radius: 26px;
+  box-shadow: var(--shadow-window);
+  width: min(295px, 92vw);
+  animation: vo-in 0.18s ease-out;
+}
+.vo-pop small {
+  padding: 6px 14px;
+}
+.vo-pop button:last-child {
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.vo-pop svg,
+.vo-links svg {
+  flex-shrink: 0;
+}
+[data-testid="thread-row"] {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (max-width: 600px) {
+  .vo-panel {
+    margin: auto 0 0;
+    border-radius: 32px 32px 0 0;
+    height: 94dvh;
+    max-height: 94dvh;
+  }
+  .vo-panel section {
+    padding-bottom: calc(24px + var(--safe-bottom));
+  }
+}

@@ -20,7 +20,10 @@ const app = Fastify();
 const credentials: Record<string, string> = JSON.parse(process.env.VOIDOPS_ACCOUNTS || "{}");
 if (!Object.keys(credentials).length) throw Error("Configure VOIDOPS_ACCOUNTS first (see README)");
 const { mail, account, client } = await openDatabase(process.env.NODE_ENV === "test" ? undefined : "data");
-app.addHook("onClose", async () => client.close());
+let running=false;
+const tick=async()=>{if(running)return;running=true;try{await mail.deliverDue()}catch(e){app.log.error(e)}finally{running=false}};
+const worker=setInterval(tick,1000);
+app.addHook("onClose", async () => {clearInterval(worker);await client.close()});
 const sessions = new Map<string, string>();
 for (const [local, token] of Object.entries(credentials)) {
   if (

@@ -1,3 +1,7 @@
+import {More,Links} from "./panels"
+import {RiSpam2Line,RiTimeLine} from "@remixicon/react"
+import {api} from "@/lib/api"
+import {queryClient,qk} from "@/lib/query"
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   RiAttachment2,
@@ -43,8 +47,10 @@ export const FOLDERS: { view: MailView; label: MessageKey; icon: typeof RiInboxL
   { view: "inbox", label: "mail.inbox", icon: RiInboxLine },
   { view: "starred", label: "mail.starred", icon: RiStarLine },
   { view: "sent", label: "mail.sent", icon: RiSendPlaneLine },
+  { view:"scheduled",label:"Запланированные",icon:RiTimeLine },
   { view: "drafts", label: "mail.drafts", icon: RiDraftLine },
   { view: "archive", label: "mail.archive", icon: RiArchiveLine },
+  { view:"spam",label:"Спам",icon:RiSpam2Line },
   { view: "trash", label: "mail.trash", icon: RiDeleteBin6Line },
 ];
 
@@ -57,7 +63,7 @@ export function FolderNav() {
   const setView = useMail((s) => s.setView);
   const summary = useMailSummary().data;
   const count = (v: MailView) =>
-    v === "inbox" ? summary?.unread.inbox : v === "starred" ? summary?.unread.starred : v === "drafts" ? summary?.totals.drafts : v === "archive" ? summary?.unread.archive : 0;
+    v==="scheduled"?summary?.totals.scheduled:v==="spam"?summary?.unread.spam:v === "inbox" ? summary?.unread.inbox : v === "starred" ? summary?.unread.starred : v === "drafts" ? summary?.totals.drafts : v === "archive" ? summary?.unread.archive : 0;
   return (
     <nav className="flex flex-col gap-0.5" aria-label={t("mail.folders")}>
       {FOLDERS.map((f) => {
@@ -83,7 +89,7 @@ export function FolderNav() {
           </button>
         );
       })}
-      {online ? <button className="mt-4 p-3 text-left text-sm text-text-secondary" onClick={()=>{sessionStorage.removeItem("access");location.reload()}}>Выйти</button> : <span className="px-4 pt-6 text-xs text-text-secondary">Демо · Письма хранятся в этом браузере</span>}
+      <Links/>
     </nav>
   );
 }
@@ -126,6 +132,7 @@ export function MailSearch({ autoFocus }: { autoFocus?: boolean }) {
 // Thread list
 
 const EMPTY: Record<MailView, MessageKey> = {
+  scheduled:"Нет запланированных",spam:"В спаме нет писем",
   inbox: "mail.empty.inbox",
   sent: "mail.empty.sent",
   drafts: "mail.empty.drafts",
@@ -203,9 +210,19 @@ function ThreadRow({ thread }: { thread: ThreadSummaryDto }) {
   const ordered = [...thread.participants.filter((p) => p.address !== myAddress), ...thread.participants.filter((p) => p.address === myAddress)];
   const names = ordered.map((p) => (p.address === myAddress ? t("mail.me") : p.name ?? (p.address.split("@")[0] ?? p.address)));
   const avatarOf = ordered[0];
-  const who = view === "sent" || view === "drafts" ? `${t("mail.to")}: ${names.join(", ") || "…"}` : names.join(", ") || t("mail.me");
+  const who = view === "sent" || view==="scheduled" || view === "drafts" ? `${t("mail.to")}: ${names.join(", ") || "…"}` : names.join(", ") || t("mail.me");
 
-  const open = async () => {
+  const hold=useRef({x:0,y:0,timer:0,done:false})
+  const cancel=()=>clearTimeout(hold.current.timer)
+  useEffect(()=>cancel,[])
+  const [cancelSchedule,ask]=useState(false)
+  const open = async (confirmed=false) => {
+    if(selection.length)return toggle(thread.id)
+    if(view==="scheduled"&&thread.draftId){
+      if(!confirmed)return ask(true)
+      await api.post("/api/mail/drafts/"+thread.draftId+"/schedule",{at:null})
+      void queryClient.invalidateQueries({queryKey:qk.mail})
+    }
     if (thread.draftId) {
       const d = await draftsApi.get(thread.draftId);
       compose({ draftId: d.id, to: d.to, cc: d.cc, bcc: d.bcc, subject: d.subject, body: d.body, replyToMessageId: d.replyToMessageId ?? undefined, forwardOfMessageId: d.forwardOfMessageId ?? undefined, attachments: d.attachments });
@@ -221,17 +238,27 @@ function ThreadRow({ thread }: { thread: ThreadSummaryDto }) {
   // Step 2.13: on phones a swipe to the left archives (where archiving applies; undo in the toast).
   const swipeable = ff === "mobile" && !thread.draftId && (view === "inbox" || view === "starred");
   return (
+    <><ConfirmDialog open={cancelSchedule} onClose={()=>ask(false)} title="Отменить отправку?" message="Письмо вернётся в черновики. Вы сможете изменить текст или выбрать другое время." confirmLabel="В черновики" onConfirm={()=>{ask(false);void open(true).catch(()=>toast({title:"Письмо уже отправлено или изменено"}))}}/>
     <SwipeToArchive enabled={swipeable} onArchive={() => run([thread.id], "archive")}>
       <div
         role="button"
         tabIndex={0}
-        onClick={open}
+        onContextMenu={e=>e.preventDefault()}
+        onPointerDown={e=>{
+          if(thread.draftId||e.button!==0)return
+          cancel()
+          hold.current={x:e.clientX,y:e.clientY,done:false,timer:window.setTimeout(()=>{hold.current.done=true;toggle(thread.id)},480)}
+        }}
+        onPointerMove={e=>{if(Math.hypot(e.clientX-hold.current.x,e.clientY-hold.current.y)>9)cancel()}}
+        onPointerCancel={cancel} onPointerUp={cancel} onPointerLeave={cancel}
+        onClickCapture={e=>{if(hold.current.done){e.stopPropagation();hold.current.done=false}}}
+        onClick={()=>open().catch(()=>toast({title:"Обновите список писем"}))}
         onKeyDown={(e) => e.key === "Enter" && open()}
         data-testid="thread-row"
         data-unread={thread.unread || undefined}
         className={cx(
           "group relative flex cursor-default gap-3 rounded-2xl px-3 py-3 outline-none transition-colors",
-          active ? "bg-primary-soft" : selected ? "bg-surface-hover" : "hover:bg-surface-hover focus-visible:bg-surface-hover",
+          active ? "bg-primary-soft" : selected ? "bg-primary-soft" : "hover:bg-surface-hover focus-visible:bg-surface-hover",
         )}
       >
         {thread.unread && <span className="absolute left-1 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />}
@@ -239,9 +266,9 @@ function ThreadRow({ thread }: { thread: ThreadSummaryDto }) {
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            toggle(thread.id);
+            if(thread.draftId)void open();else toggle(thread.id);
           }}
-          className="relative shrink-0"
+          className="relative self-start shrink-0"
           aria-label="select"
         >
           <span className={cx("transition-opacity", selected && "opacity-0")}>
@@ -255,10 +282,10 @@ function ThreadRow({ thread }: { thread: ThreadSummaryDto }) {
           <div className="flex items-baseline gap-2">
             <span className={cx("min-w-0 flex-1 truncate text-[15px]", thread.unread ? "font-semibold text-text" : "text-text")}>{who}</span>
             {thread.messageCount > 1 && <span className="text-[12px] text-text-tertiary">{thread.messageCount}</span>}
-            <span className={cx("shrink-0 text-[12px] tabular-nums", thread.unread ? "font-semibold text-primary" : "text-text-tertiary")}>{formatShortDate(thread.lastMessageAt, lang)}</span>
+            <span className={cx("shrink-0 text-[12px] tabular-nums", thread.unread ? "font-semibold text-primary" : "text-text-tertiary")}>{view==="scheduled"?new Date(thread.lastMessageAt).toLocaleString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):formatShortDate(thread.lastMessageAt, lang)}</span>
           </div>
           <div className={cx("truncate text-[14px]", thread.unread ? "font-semibold text-text" : "text-text")}>
-            {thread.draftId && <span className="mr-1.5 text-danger">{t("mail.draft")}</span>}
+            {thread.draftId && view!=="scheduled" && <span className="mr-1.5 text-danger">{t("mail.draft")}</span>}
             {thread.subject || t("mail.noSubject")}
           </div>
           <div className="flex items-center gap-2">
@@ -266,7 +293,7 @@ function ThreadRow({ thread }: { thread: ThreadSummaryDto }) {
             {thread.hasAttachments && <RiAttachment2 className="size-4 shrink-0 text-text-tertiary" aria-label={t("mail.hasAttachments")} data-testid="thread-has-attachments" />}
             {thread.hasDraft && !thread.draftId && <span className="shrink-0 text-[11px] font-semibold uppercase text-danger">{t("mail.draft")}</span>}
             <button
-              type="button"
+              type="button" hidden={!!thread.draftId}
               onClick={(e) => {
                 e.stopPropagation();
                 action.mutate({
@@ -283,7 +310,7 @@ function ThreadRow({ thread }: { thread: ThreadSummaryDto }) {
           </div>
         </div>
       </div>
-    </SwipeToArchive>
+    </SwipeToArchive></>
   );
 }
 
@@ -312,7 +339,7 @@ export function useActionRunner() {
         if (a === "delete_forever") toast({ title: t("mail.deleted") });
       })
       .catch((err) => toast({ title: errorMessage(t, err), tone: "danger" }));
-    if (["archive", "trash", "restore", "inbox", "delete_forever"].includes(a)) {
+    if (["spam","archive", "trash", "restore", "inbox", "delete_forever"].includes(a)) {
       openThread(null);
       clear();
     }
@@ -338,7 +365,7 @@ export function ThreadToolbar({ threadIds, starred, unread, compact }: { threadI
         </>
       ) : (
         <>
-          {view === "archive"
+          {view === "archive" || view==="spam"
             ? btn(t("mail.moveToInbox"), <RiInboxArchiveLine className="size-5" />, () => run(threadIds, "inbox"), "action-inbox")
             : view !== "sent" && btn(t("mail.archiveAction"), <RiArchiveLine className="size-5" />, () => run(threadIds, "archive"), "action-archive")}
           {btn(t("mail.delete"), <RiDeleteBin6Line className="size-5" />, () => run(threadIds, "trash"), "action-trash")}
@@ -346,6 +373,7 @@ export function ThreadToolbar({ threadIds, starred, unread, compact }: { threadI
       )}
       {btn(unread ? t("mail.markRead") : t("mail.markUnread"), unread ? <RiMailOpenLine className="size-5" /> : <RiMailLine className="size-5" />, () => run(threadIds, unread ? "read" : "unread"), "action-unread")}
       {btn(starred ? t("mail.unstar") : t("mail.star"), starred ? <RiStarFill className="size-5 text-warning" /> : <RiStarLine className="size-5" />, () => run(threadIds, starred ? "unstar" : "star"), "action-star")}
+      {view!=="sent"&&view!=="trash"&&<More ids={threadIds} view={view} spam={()=>run(threadIds,view==="spam"?"inbox":"spam")}/>}
       <ConfirmDialog
         open={confirm}
         onClose={() => setConfirm(false)}
@@ -517,4 +545,3 @@ function SystemSenderAvatar({ id, size }: { id: SystemSenderId; size: number }) 
     </span>
   );
 }
-

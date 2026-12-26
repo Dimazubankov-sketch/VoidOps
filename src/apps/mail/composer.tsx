@@ -1,3 +1,5 @@
+import {Schedule} from "./panels"
+import {api} from "@/lib/api"
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { RiArrowDownSLine, RiArrowUpSLine, RiAttachment2, RiCloseLine, RiDeleteBinLine, RiLink, RiSendPlane2Fill } from "@remixicon/react";
@@ -189,12 +191,19 @@ function ComposerInner({ initial }: { initial: ComposerState }) {
     }
   }
 
-  async function send() {
+  async function send(at?:string) {
     setError(null);
     setInvalid([]);
     setSending(true);
     try {
       const id = await flush();
+      if(at){
+        await api.post("/api/mail/drafts/"+id+"/schedule",{at})
+        void queryClient.invalidateQueries({queryKey:qk.mail})
+        toast({title:"Отправка запланирована на "+new Date(at).toLocaleString("ru",{dateStyle:"short",timeStyle:"short"})})
+        close()
+        return
+      }
       const r = await draftsApi.send(id);
       toast({ title: t("mail.sent.toast"), tone: "success" });
       void queryClient.invalidateQueries({ queryKey: qk.mail });
@@ -275,7 +284,7 @@ function ComposerInner({ initial }: { initial: ComposerState }) {
           </>
         )}
         {mobile && (
-          <Button size="sm" onClick={send} loading={sending} disabled={!hasRecipients || uploading} icon={<RiSendPlane2Fill className="size-4" />} data-testid="composer-send">
+          <Button size="sm" onClick={()=>send()} loading={sending} disabled={!hasRecipients || uploading} icon={<RiSendPlane2Fill className="size-4" />} data-testid="composer-send">
             {t("mail.send")}
           </Button>
         )}
@@ -329,10 +338,11 @@ function ComposerInner({ initial }: { initial: ComposerState }) {
           )}
           <div className="flex shrink-0 items-center gap-2 border-t px-4 py-3">
             {!mobile && (
-              <Button onClick={send} loading={sending} disabled={!hasRecipients || uploading} icon={<RiSendPlane2Fill className="size-4" />} data-testid="composer-send">
+              <Button onClick={()=>send()} loading={sending} disabled={!hasRecipients || uploading} icon={<RiSendPlane2Fill className="size-4" />} data-testid="composer-send">
                 {sending ? t("mail.sending") : t("mail.send")}
               </Button>
             )}
+            <Schedule send={send} disabled={!hasRecipients||sending||uploading}/>
             <IconButton label={t("mail.attach")} onClick={() => setChooser(true)} data-testid="composer-attach">
               <RiAttachment2 className="size-5" />
             </IconButton>
@@ -443,4 +453,3 @@ function LinkSheet({ open, onClose, onInsert }: { open: boolean; onClose: () => 
     </Sheet>
   );
 }
-

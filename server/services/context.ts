@@ -41,6 +41,10 @@ export async function openDatabase(path?: string) {
   const client = new PGlite(path);
   if (!(await client.query("select 1 from information_schema.tables where table_name='mail_accounts'")).rows.length)
     await client.exec("BEGIN;" + (await readFile(new URL("../db/init.sql", import.meta.url), "utf8")) + "COMMIT;");
+  await client.exec(`create table if not exists sender_rules (
+    owner uuid references mail_accounts(id), address text, muted boolean default false,
+    blocked boolean default false, primary key(owner,address));
+    create index if not exists due_mail on mail_entries(sort_at) where folder='scheduled';`);
   const ctx = context(client);
   async function account(local: string, name: string) {
     const prev = await client.query<{ user_id: string }>("select user_id from mail_accounts where local_part=$1", [local]);

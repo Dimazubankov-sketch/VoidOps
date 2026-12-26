@@ -1,10 +1,11 @@
+import {AccountButton} from "./panels"
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { RiArrowLeftLine, RiCloseLine, RiHistoryLine, RiMenuLine, RiMic2Line, RiSearchLine } from "@remixicon/react";
-import { Avatar } from "@/brand/brand";
+import {SelectionBar} from "./mail-app"
 import { useT } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
-import { Sheet } from "@/ui/overlays";
+
 import { ThreadList } from "./parts";
 import { useMail } from "./store";
 
@@ -55,7 +56,7 @@ export function MailSearchBar({ onMenu, onSearchMode }: { onMenu: () => void; on
     setOpenState(v);
     onSearchMode?.(v);
   };
-  const [boxes, setBoxes] = useState(false);
+
   return (
     <>
       <div className="flex h-12 min-w-0 flex-1 items-center gap-1 rounded-full bg-surface-secondary pl-1.5 pr-1.5" data-testid="mail-searchbar">
@@ -65,22 +66,10 @@ export function MailSearchBar({ onMenu, onSearchMode }: { onMenu: () => void; on
         <button type="button" onClick={() => setOpen(true)} className="h-10 min-w-0 flex-1 truncate text-left text-[15.5px] text-text-secondary" data-testid="mail-search-open">
           {t("mail.searchPlaceholder")}
         </button>
-        <button type="button" onClick={() => setBoxes(true)} aria-label={t("mail.mailboxes")} className="shrink-0 rounded-full" data-testid="mail-mailbox-avatar">
-          <Avatar name={`${me.firstName} ${me.lastName}`} userId={me.id} version={me.avatarVersion} size={34} />
-        </button>
+        <AccountButton/>
       </div>
       <AnimatePresence>{open && <SearchMode onClose={() => setOpen(false)} />}</AnimatePresence>
-      <Sheet open={boxes} onClose={() => setBoxes(false)} title={t("mail.mailboxes")} width={420} testId="mail-mailboxes">
-        <div className="flex items-center gap-3 rounded-2xl bg-surface-secondary px-3 py-2.5" data-testid="mail-mailbox-current">
-          <Avatar name={`${me.firstName} ${me.lastName}`} userId={me.id} version={me.avatarVersion} size={44} />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15.5px] font-semibold">{`${me.firstName} ${me.lastName}`.trim()}</span>
-            <span className="block truncate text-[13.5px] text-text-tertiary">{me.mailAddress}</span>
-          </span>
-          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[12px] font-medium text-primary">{t("mail.mailboxMain")}</span>
-        </div>
-        <p className="mt-3 px-1 text-[12.5px] leading-snug text-text-tertiary">{t("mail.mailboxesLater")}</p>
-      </Sheet>
+
     </>
   );
 }
@@ -185,6 +174,7 @@ function SearchMode({ onClose }: { onClose: () => void }) {
           )
         )}
       </form>
+      <SelectionBar/>
       {listening ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-6" data-testid="mail-search-listening">
           <div className="text-[22px] text-text-secondary">{t("mail.voiceSpeak")}</div>
@@ -224,4 +214,3 @@ function SearchMode({ onClose }: { onClose: () => void }) {
     </motion.div>
   );
 }
-

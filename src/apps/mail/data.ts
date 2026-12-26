@@ -3,7 +3,7 @@ import type { DraftDto, MailAddressDto, MailView, Paginated, ThreadDetailDto, Th
 import { api, qs } from "@/lib/api";
 import { qk, queryClient } from "@/lib/query";
 
-export type ThreadAction = "archive" | "trash" | "restore" | "delete_forever" | "read" | "unread" | "star" | "unstar" | "inbox";
+export type ThreadAction = "spam" | "archive" | "trash" | "restore" | "delete_forever" | "read" | "unread" | "star" | "unstar" | "inbox";
 
 export function useThreadList(view: MailView, q: string) {
   return useInfiniteQuery({
