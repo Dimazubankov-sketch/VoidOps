@@ -133,7 +133,7 @@ function dispatch(all: Record<string, State>, owner: string, method: string, url
   const addr = (value: string) => canonicalAddress(value, "voidops.ru");
   const find = (value: string) => directory.find((p) => p.address === addr(value));
   const matches = (p: MailAddressDto) => (p.name + " " + p.address).toLowerCase().includes(q);
-  const visible = (m: MailMessageDto) => (view === "trash" ? m.folder === "trash" : m.folder !== "trash");
+  const visible = (m: MailMessageDto) => (view === "all" ? ["inbox","sent"].includes(m.folder) : view === "trash" ? m.folder === "trash" : m.folder !== "trash");
   const own = (m: MailMessageDto) => m.isOwn && m.folder !== "trash";
   const messages = s.messages;
   const count = (folder: string) =>
@@ -410,7 +410,7 @@ function dispatch(all: Record<string, State>, owner: string, method: string, url
       .filter(
         (m) =>
           visible(m) &&
-          (view === "starred" ? m.starred : view === "sent" ? own(m) : m.folder === view) &&
+          (view === "all" || (view === "starred" ? m.starred : view === "sent" ? own(m) : m.folder === view)) &&
           ([m.subject, m.body].join(" ").toLowerCase().includes(q) || [m.from, ...m.recipients].some(matches)),
       )
       .map((m) => m.threadId),

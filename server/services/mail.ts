@@ -221,6 +221,7 @@ export class MailService {
   // ---------------------------------------------------------------- listing
 
   private viewFilter(view: MailView): SQL {
+    if (view === "all") return inArray(mailEntries.folder, ["inbox", "sent"]);
     if (view === "starred") return and(eq(mailEntries.isStarred, true), ne(mailEntries.folder, "trash"), ne(mailEntries.folder, "scheduled"), ne(mailEntries.folder, "drafts"))!;
     return eq(mailEntries.folder, view);
   }
@@ -271,7 +272,7 @@ export class MailService {
           eq(mailEntries.accountId, acc.id),
           isNull(mailEntries.deletedAt),
           inArray(mailEntries.threadId, threadIds),
-          query.view === "trash" ? eq(mailEntries.folder, "trash") : ne(mailEntries.folder, "trash"),
+          query.view === "all" ? this.viewFilter("all") : query.view === "trash" ? eq(mailEntries.folder, "trash") : ne(mailEntries.folder, "trash"),
         ),
       )
       .orderBy(asc(mailEntries.sortAt));
@@ -285,7 +286,7 @@ export class MailService {
       const inView = sentRows.filter((r) => (query.view === "starred" ? r.e.isStarred : r.e.folder === query.view));
       const latest = (inView.length ? inView : sentRows).at(-1) ?? rows.at(-1)!;
       const participants = new Map<string, MailAddressDto>();
-      if (query.view === "sent") {
+      if (query.view === "sent" || (query.view === "all" && latest?.e.folder === "sent")) {
         for (const r of sentRows.filter((x) => x.e.role === "sender")) {
           for (const rc of recipients.get(r.m.id) ?? []) participants.set(rc.address, { address: rc.address, name: rc.name });
         }
@@ -427,7 +428,7 @@ export class MailService {
           eq(mailEntries.accountId, acc.id),
           eq(mailEntries.threadId, threadId),
           isNull(mailEntries.deletedAt),
-          view === "trash" ? eq(mailEntries.folder, "trash") : ne(mailEntries.folder, "trash"),
+          view === "all" ? this.viewFilter("all") : view === "trash" ? eq(mailEntries.folder, "trash") : ne(mailEntries.folder, "trash"),
         ),
       )
       .orderBy(asc(mailEntries.sortAt));
@@ -443,12 +444,13 @@ export class MailService {
 
   // ---------------------------------------------------------------- mutations
 
-  async threadAction(userId: string, threadIds: string[], action: ThreadAction) {
+  async threadAction(userId: string, threadIds: string[], action: ThreadAction, view?: MailView) {
     const acc = await this.accountFor(userId);
     const now = this.ctx.now();
     const scope = and(
       eq(mailEntries.accountId, acc.id),
       inArray(mailEntries.threadId, threadIds),
+      view === "all" ? this.viewFilter("all") : undefined,
       isNull(mailEntries.deletedAt),
       ne(mailEntries.folder, "scheduled"), ne(mailEntries.folder, "drafts"),
     );

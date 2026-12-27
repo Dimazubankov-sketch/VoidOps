@@ -5,8 +5,9 @@ import { qk, queryClient } from "@/lib/query";
 
 export type ThreadAction = "spam" | "archive" | "trash" | "restore" | "delete_forever" | "read" | "unread" | "star" | "unstar" | "inbox";
 
-export function useThreadList(view: MailView, q: string) {
+export function useThreadList(view: MailView, q: string, enabled = true) {
   return useInfiniteQuery({
+    enabled,
     queryKey: qk.mailList(view, q),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => api.get<Paginated<ThreadSummaryDto>>(`/api/mail/threads${qs({ view, q, cursor: pageParam, limit: 40 })}`),

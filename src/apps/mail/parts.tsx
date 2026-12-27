@@ -44,6 +44,7 @@ import { SwipeToArchive } from "./swipe";
 
 
 export const FOLDERS: { view: MailView; label: MessageKey; icon: typeof RiInboxLine }[] = [
+  { view: "all", label: "Все ящики", icon: RiInboxArchiveLine },
   { view: "inbox", label: "mail.inbox", icon: RiInboxLine },
   { view: "starred", label: "mail.starred", icon: RiStarLine },
   { view: "sent", label: "mail.sent", icon: RiSendPlaneLine },
@@ -63,7 +64,7 @@ export function FolderNav() {
   const setView = useMail((s) => s.setView);
   const summary = useMailSummary().data;
   const count = (v: MailView) =>
-    v==="scheduled"?summary?.totals.scheduled:v==="spam"?summary?.unread.spam:v === "inbox" ? summary?.unread.inbox : v === "starred" ? summary?.unread.starred : v === "drafts" ? summary?.totals.drafts : v === "archive" ? summary?.unread.archive : 0;
+    v==="scheduled"?summary?.totals.scheduled:v==="spam"?summary?.unread.spam:(v === "inbox" || v === "all") ? summary?.unread.inbox : v === "starred" ? summary?.unread.starred : v === "drafts" ? summary?.totals.drafts : v === "archive" ? summary?.unread.archive : 0;
   return (
     <nav className="flex flex-col gap-0.5" aria-label={t("mail.folders")}>
       {FOLDERS.map((f) => {
@@ -133,6 +134,7 @@ export function MailSearch({ autoFocus }: { autoFocus?: boolean }) {
 
 const EMPTY: Record<MailView, MessageKey> = {
   scheduled:"Нет запланированных",spam:"В спаме нет писем",
+  all: "Нет писем",
   inbox: "mail.empty.inbox",
   sent: "mail.empty.sent",
   drafts: "mail.empty.drafts",
@@ -146,18 +148,23 @@ export function ThreadList() {
   const view = useMail((s) => s.view);
   const query = useMail((s) => s.query);
   const list = useThreadList(view, query);
-  const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const drafts = useThreadList("drafts", query, view === "all");
+  const planned = useThreadList("scheduled", query, view === "all");
+  const lists = view === "all" ? [list, drafts, planned] : [list];
+  const items = lists.flatMap(source => source.data?.pages.flatMap(p => p.items) ?? []);
+  const scheduled = new Set(planned.data?.pages.flatMap(p => p.items.map(item => item.id)));
+  if (view === "all") items.sort((a,b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
   const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = sentinel.current;
     if (!el) return;
-    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage());
+    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && lists.forEach(source => { if(source.hasNextPage && !source.isFetchingNextPage) void source.fetchNextPage() }));
     io.observe(el);
     return () => io.disconnect();
-  }, [list]);
+  }, [list, drafts, planned]);
 
-  if (list.isLoading)
+  if (lists.some(source => source.isLoading))
     return (
       <div className="space-y-2 p-3">
         {Array.from({ length: 6 }, (_, i) => (
@@ -165,11 +172,12 @@ export function ThreadList() {
         ))}
       </div>
     );
-  if (list.error)
+  const failed = lists.find(source => source.error);
+  if (failed)
     return (
       <div className="p-4">
-        <Notice tone="danger">{errorMessage(t, list.error)}</Notice>
-        <Button variant="secondary" className="mt-3" onClick={() => list.refetch()}>
+        <Notice tone="danger">{errorMessage(t, failed.error)}</Notice>
+        <Button variant="secondary" className="mt-3" onClick={() => failed.refetch()}>
           {t("common.retry")}
         </Button>
       </div>
@@ -187,17 +195,17 @@ export function ThreadList() {
     <div className="flex flex-col gap-1 p-2" data-testid="thread-list">
       {query && <div className="px-3 pb-1 pt-1 text-[13px] text-text-secondary">{t("mail.searchResults", { q: query })}</div>}
       {items.map((th) => (
-        <ThreadRow key={`${th.id}-${th.draftId ?? ""}`} thread={th} />
+        <ThreadRow key={`${th.id}-${th.draftId ?? ""}`} thread={th} planned={view==="all" && scheduled.has(th.id)} />
       ))}
       <div ref={sentinel} className="h-6" />
     </div>
   );
 }
 
-function ThreadRow({ thread }: { thread: ThreadSummaryDto }) {
+function ThreadRow({ thread, planned }: { thread: ThreadSummaryDto; planned: boolean }) {
   const t = useT();
   const lang = useLanguage();
-  const view = useMail((s) => s.view);
+  const view = useMail((s) => planned ? "scheduled" : thread.draftId ? "drafts" : s.view);
   const activeId = useMail((s) => s.threadId);
   const selection = useMail((s) => s.selection);
   const openThread = useMail((s) => s.openThread);
@@ -217,6 +225,7 @@ function ThreadRow({ thread }: { thread: ThreadSummaryDto }) {
   useEffect(()=>cancel,[])
   const [cancelSchedule,ask]=useState(false)
   const open = async (confirmed=false) => {
+    if(selection.length && thread.draftId)return
     if(selection.length)return toggle(thread.id)
     if(view==="scheduled"&&thread.draftId){
       if(!confirmed)return ask(true)
@@ -236,7 +245,7 @@ function ThreadRow({ thread }: { thread: ThreadSummaryDto }) {
   const run = useActionRunner();
   const ff = useFormFactor();
   // Step 2.13: on phones a swipe to the left archives (where archiving applies; undo in the toast).
-  const swipeable = ff === "mobile" && !thread.draftId && (view === "inbox" || view === "starred");
+  const swipeable = ff === "mobile" && !thread.draftId && (view === "all" || view === "inbox" || view === "starred");
   return (
     <><ConfirmDialog open={cancelSchedule} onClose={()=>ask(false)} title="Отменить отправку?" message="Письмо вернётся в черновики. Вы сможете изменить текст или выбрать другое время." confirmLabel="В черновики" onConfirm={()=>{ask(false);void open(true).catch(()=>toast({title:"Письмо уже отправлено или изменено"}))}}/>
     <SwipeToArchive enabled={swipeable} onArchive={() => run([thread.id], "archive")}>
@@ -286,7 +295,7 @@ function ThreadRow({ thread }: { thread: ThreadSummaryDto }) {
           </div>
           <div className={cx("truncate text-[14px]", thread.unread ? "font-semibold text-text" : "text-text")}>
             {thread.draftId && view!=="scheduled" && <span className="mr-1.5 text-danger">{t("mail.draft")}</span>}
-            {thread.subject || t("mail.noSubject")}
+            {planned && <span className="text-primary">Запланировано · </span>}{thread.subject || t("mail.noSubject")}
           </div>
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate text-[13px] text-text-secondary">{thread.snippet}</span>

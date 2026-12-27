@@ -286,3 +286,193 @@
     padding-bottom: calc(24px + var(--safe-bottom));
   }
 }
+[data-testid="folder-all"] {
+  position: relative;
+  margin-bottom: 20px;
+  border-radius: 28px;
+}
+[data-testid="folder-all"]::after {
+  content: "";
+  position: absolute;
+  inset: auto -8px -11px;
+  height: 1px;
+  background: var(--border);
+}
+.vo-selection {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  padding: 0 0 4px;
+  align-items: center;
+}
+.vo-select-all {
+  grid-column: 1/-1;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border-radius: 24px;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-size: 14px;
+  font-weight: 500;
+}
+.vo-select-all span {
+  border: 1.6px solid;
+  border-radius: 50%;
+  width: 19px;
+  height: 19px;
+  display: grid;
+  place-content: center;
+}
+.vo-select-all[aria-pressed="true"] span {
+  background: var(--primary);
+  color: white;
+  border-color: var(--primary);
+}
+.vo-panel.vo-auth,
+.vo-auth header {
+  background: var(--surface);
+}
+.vo-auth header {
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.vo-auth header button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surface-secondary);
+  color: var(--text);
+}
+.vx-form {
+  padding: 22px 8px 28px;
+  animation: vo-in 0.2s ease-out;
+  overflow-wrap: anywhere;
+  accent-color: var(--primary);
+}
+.vx-form img {
+  width: 58px;
+  margin-left: -6px;
+  border-radius: 16px;
+}
+.vx-form h1 {
+  font-size: clamp(27px, 7.4vw, 34px);
+  font-weight: 450;
+  line-height: 1.22;
+  letter-spacing: -1px;
+  margin: 22px 0 18px;
+}
+.vx-form p {
+  font-size: 16px;
+  margin: 0 0 38px;
+  color: inherit;
+}
+.vx-form input:not([type="radio"], [type="checkbox"]),
+.vx-form select,
+.vx-address {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 56px;
+  border: 1px solid var(--text-secondary);
+  border-radius: 7px;
+  padding: 0 13px;
+  margin-bottom: 18px;
+  font-size: 16px;
+  background: var(--surface);
+  outline: none;
+}
+.vx-form :is(input, select):focus,
+.vx-address:focus-within {
+  box-shadow: 0 0 0 1px var(--primary);
+  border-color: var(--primary) !important;
+}
+.vx-date {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  gap: 8px;
+}
+.vx-date :is(input, select) {
+  padding: 0 8px !important;
+}
+.vx-form button,
+.vx-form summary {
+  color: var(--primary-strong);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+}
+.vx-form .vx-row,
+.vx-show {
+  width: 100%;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  text-align: left;
+  color: inherit;
+  min-height: 62px;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+.vx-row b {
+  background: var(--primary-soft);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--primary-strong);
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.vx-form small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 400;
+}
+.vx-form input:is([type="radio"], [type="checkbox"]) {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.vx-address {
+  white-space: nowrap;
+  margin: 16px 0 6px;
+}
+.vx-form .vx-address input:not([type="radio"], [type="checkbox"]) {
+  border: none !important;
+  box-shadow: none;
+  height: 50px;
+  margin: 0;
+  padding: 0;
+}
+.vx-show {
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  font-size: 14px;
+}
+.vx-form footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 46px;
+}
+.vx-form button[type="submit"] {
+  background: var(--primary-strong);
+  color: white;
+  margin-left: auto;
+  border-radius: 30px;
+  padding: 12px 24px;
+}
+.vx-form [role="alert"] {
+  color: var(--danger);
+  margin-top: 12px;
+}

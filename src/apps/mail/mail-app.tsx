@@ -69,24 +69,25 @@ export function SelectionBar() {
   const t = useT();
   const selection = useMail((s) => s.selection);
   const clear = useMail((s) => s.clearSelection);
-  const view=useMail(s=>s.view),q=useMail(s=>s.query),toggle=useMail(s=>s.toggleSelect)
+  const view=useMail(s=>s.view),q=useMail(s=>s.query),selectAll=useMail(s=>s.selectAll)
   const list=useThreadList(view,q)
   const rows=list.data?.pages.flatMap(p=>p.items)||[]
   const chosen=rows.filter(x=>selection.includes(x.id))
+  const all=rows.length>0 && chosen.length===rows.length && !list.hasNextPage
   if (!selection.length) return null;
   return (
-    <div className="flex flex-wrap shrink-0 items-center gap-1 bg-primary-soft/60 px-2 py-1 text-primary animate-fade-up">
+    <div className="vo-selection flex flex-wrap shrink-0 items-center gap-1 px-2 py-1 text-primary animate-fade-up">
       <IconButton label={t("common.close")} size="sm" onClick={clear}>
         <RiCloseLine className="size-5" />
       </IconButton>
       <span className="flex-1 text-[14px] font-semibold text-primary-strong">{selection.length}</span>
       <ThreadToolbar threadIds={selection} unread={chosen.some(x=>x.unread)} starred={chosen.every(x=>x.starred)} compact />
-      <button className="w-full text-left px-3 py-1 text-sm" onClick={async()=>{
-        if(chosen.length===rows.length&&!list.hasNextPage)return clear()
+      <button aria-pressed={all} className="vo-select-all" onClick={async()=>{
+        if(all)return clear()
         let result=list
         while(result.hasNextPage){result=await result.fetchNextPage();if(result.isError)return}
-        for(const x of result.data?.pages.flatMap(p=>p.items)||[])if(!selection.includes(x.id))toggle(x.id)
-      }}>{chosen.length===rows.length&&!list.hasNextPage?"Снять выделение":"Выбрать все"}</button>
+        selectAll(result.data?.pages.flatMap(p=>p.items.map(x=>x.id))||[],view,q)
+      }}><span aria-hidden>{all?"✓":""}</span>{all?"Снять выделение":"Выбрать все"}</button>
     </div>
   );
 }
@@ -101,6 +102,7 @@ function FolderTitle() {
 // ---------------------------------------------------------------------------
 
 function DesktopMail() {
+  const selecting=useMail(s=>!!s.selection.length)
   const t = useT();
   const me = useSession((s) => s.user)!;
   const threadId = useMail((s) => s.threadId);
@@ -112,11 +114,11 @@ function DesktopMail() {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <WindowHeader>
-          <MailSearch /><AccountButton/><div className="ml-auto"><ComposeButton /></div>
+          {selecting ? <SelectionBar/> : <><MailSearch /><AccountButton/><div className="ml-auto"><ComposeButton /></div></>}
         </WindowHeader>
         <div className="flex min-h-0 flex-1">
           <section className="flex w-[380px] shrink-0 flex-col border-r">
-            <SelectionBar />
+
             <div className="scroll-area flex-1">
               <ThreadList />
             </div>
@@ -154,6 +156,7 @@ function MobileMail() {
   const setDrawer = useMail((s) => s.setDrawer);
   const compose = useMail((s) => s.compose);
   const me = useSession((s) => s.user)!;
+  const selecting=useMail(s=>!!s.selection.length)
   const [searchMode, setSearchMode] = useState(false);
   // Step 2.10: a swipe to the right (from anywhere) pulls the folders drawer out with the finger (as in Vibex).
   const root = useRef<HTMLDivElement>(null);
@@ -177,12 +180,13 @@ function MobileMail() {
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Update 8: one rounded search bar (menu · «Поиск в почте» · the mailbox), a search mode on tap. */}
       <div className="shrink-0 px-3 pb-1 pt-[max(var(--safe-top),8px)]">
+        {selecting && !searchMode && <SelectionBar/>}
         <MailSearchBar onMenu={() => setDrawer(true)} onSearchMode={setSearchMode} />
         <div className="px-2 pb-1 pt-3 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-text-tertiary">
-          <span className="flex items-center gap-1"><MailGlyph className="size-7" /><FolderTitle /></span>
+          <span className="flex items-center gap-1"><FolderTitle /></span>
         </div>
       </div>
-      {!searchMode&&<SelectionBar />}
+
       {/* While the search mode is open its own list shows the results; this one waits underneath, unmounted. */}
       <div className="scroll-area flex-1 pb-24">{!searchMode && <ThreadList />}</div>
 

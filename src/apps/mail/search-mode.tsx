@@ -51,6 +51,7 @@ const speechApi = (): SpeechCtor | null =>
 export function MailSearchBar({ onMenu, onSearchMode }: { onMenu: () => void; onSearchMode?: (open: boolean) => void }) {
   const t = useT();
   const me = useSession((s) => s.user)!;
+  const selecting=useMail(s=>!!s.selection.length)
   const [open, setOpenState] = useState(false);
   const setOpen = (v: boolean) => {
     setOpenState(v);
@@ -59,7 +60,7 @@ export function MailSearchBar({ onMenu, onSearchMode }: { onMenu: () => void; on
 
   return (
     <>
-      <div className="flex h-12 min-w-0 flex-1 items-center gap-1 rounded-full bg-surface-secondary pl-1.5 pr-1.5" data-testid="mail-searchbar">
+      {!selecting && <div className="flex h-12 min-w-0 flex-1 items-center gap-1 rounded-full bg-surface-secondary pl-1.5 pr-1.5" data-testid="mail-searchbar">
         <button type="button" onClick={onMenu} aria-label={t("mail.folders")} className="flex size-10 shrink-0 items-center justify-center rounded-full text-text hover:bg-surface-hover" data-testid="mail-drawer">
           <RiMenuLine className="size-5" />
         </button>
@@ -67,7 +68,7 @@ export function MailSearchBar({ onMenu, onSearchMode }: { onMenu: () => void; on
           {t("mail.searchPlaceholder")}
         </button>
         <AccountButton/>
-      </div>
+      </div>}
       <AnimatePresence>{open && <SearchMode onClose={() => setOpen(false)} />}</AnimatePresence>
 
     </>
@@ -77,6 +78,7 @@ export function MailSearchBar({ onMenu, onSearchMode }: { onMenu: () => void; on
 function SearchMode({ onClose }: { onClose: () => void }) {
   const t = useT();
   const me = useSession((s) => s.user)!;
+  const selecting=useMail(s=>!!s.selection.length)
   const query = useMail((s) => s.query);
   const setQuery = useMail((s) => s.setQuery);
   const [text, setText] = useState(query);
@@ -148,7 +150,7 @@ function SearchMode({ onClose }: { onClose: () => void }) {
       transition={{ duration: 0.18 }}
       data-testid="mail-search-mode"
     >
-      <form onSubmit={submit} className="flex items-center gap-1 border-b border-border px-2 pb-2 pt-[max(var(--safe-top),10px)]">
+      {selecting ? <div className="pt-[max(var(--safe-top),10px)]"><SelectionBar/></div> : <form onSubmit={submit} className="flex items-center gap-1 border-b border-border px-2 pb-2 pt-[max(var(--safe-top),10px)]">
         <button type="button" onClick={close} aria-label={t("common.back")} className="flex size-11 items-center justify-center rounded-full text-text hover:bg-surface-hover" data-testid="mail-search-back">
           <RiArrowLeftLine className="size-6" />
         </button>
@@ -173,8 +175,7 @@ function SearchMode({ onClose }: { onClose: () => void }) {
             </button>
           )
         )}
-      </form>
-      <SelectionBar/>
+      </form>}
       {listening ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-6" data-testid="mail-search-listening">
           <div className="text-[22px] text-text-secondary">{t("mail.voiceSpeak")}</div>

@@ -1,3 +1,4 @@
+import { Login } from "./login";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
@@ -26,7 +27,7 @@ import {
 } from "@remixicon/react";
 import { api } from "@/lib/api";
 import { queryClient, qk } from "@/lib/query";
-import { user, online, activate, authorize, logout, boxes, sessions, demo } from "@/lib/session";
+import { user, online, activate, logout, boxes, sessions, demo } from "@/lib/session";
 import { Avatar, MailGlyph } from "@/brand/brand";
 import { toast, Sheet } from "@/ui/overlays";
 import { useMailSummary } from "@/lib/mail-summary";
@@ -279,70 +280,6 @@ function Row({
     </Tag>
   );
 }
-function Login() {
-  const [create, set] = useState(false),
-    [error, err] = useState(""),
-    [busy, wait] = useState(false);
-  return (
-    <form
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const data = new FormData(e.currentTarget);
-        wait(true);
-        err("");
-        try {
-          await authorize(
-            String(data.get("address")),
-            String(data.get("password")),
-            create ? String(data.get("name")) : undefined,
-          );
-        } catch (e) {
-          err((e as Error).message);
-          wait(false);
-        }
-      }}
-    >
-      {!online && (
-        <>
-          <p>Локальное демо. Используйте отдельный тестовый пароль. Данные доступны в этом браузере.</p>
-          {create && <input className="vo-field" name="name" placeholder="Имя" required maxLength={60} />}
-          <input
-            className="vo-field"
-            name="address"
-            autoCapitalize="none"
-            placeholder="Имя ящика или адрес @voidops.ru"
-            required
-          />
-        </>
-      )}
-      <input
-        className="vo-field"
-        name="password"
-        type="password"
-        required
-        minLength={8}
-        placeholder={online ? "Ключ доступа" : "Пароль от 8 символов"}
-      />
-      <p className="text-danger">{error}</p>
-      <button disabled={busy} className="vo-primary">
-        {create ? "Создать аккаунт" : "Войти"}
-      </button>
-      {!online && (
-        <button
-          className="w-full p-4 text-primary"
-          type="button"
-          onClick={() => {
-            set(!create);
-            err("");
-          }}
-        >
-          {create ? "Уже есть аккаунт" : "Создать новый ящик"}
-        </button>
-      )}
-    </form>
-  );
-}
-
 export function Panels() {
   const pages = useStack((s) => s.pages),
     page = pages.at(-1);
@@ -426,7 +363,7 @@ export function Panels() {
   );
   return (
     <dialog
-      className="vo-panel"
+      className={page==="login"?"vo-panel vo-auth":"vo-panel"}
       ref={dialog}
       onCancel={(e) => {
         e.preventDefault();
@@ -438,13 +375,13 @@ export function Panels() {
     >
       {page && (
         <section key={page}>
-          <header>
+          {page !== "login" && <header>
             <button aria-label="Назад" onClick={back}>
               {pages.length > 1 ? <RiArrowLeftSLine /> : <RiCloseLine />}
             </button>
             <button onClick={close}>Готово</button>
-          </header>
-          {page !== "accounts" && <h1>{titles[page]}</h1>}
+          </header>}
+          {page !== "login" && page !== "accounts" && <h1>{titles[page]}</h1>}
           {page === "accounts" && (
             <>
               <div className="vo-group">
@@ -477,7 +414,7 @@ export function Panels() {
               )}
             </>
           )}
-          {page === "login" && <Login />}
+          {page === "login" && <Login back={back} close={close} />}
           {page === "settings" && (
             <>
               <h3>Аккаунт</h3>

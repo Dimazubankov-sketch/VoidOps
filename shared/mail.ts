@@ -10,7 +10,7 @@ export const MAIL_FOLDERS = ["inbox", "sent", "drafts", "scheduled", "spam", "ar
 export type MailFolder = (typeof MAIL_FOLDERS)[number];
 
 /** Folders plus virtual views. */
-export const MAIL_VIEWS = [...MAIL_FOLDERS, "starred"] as const;
+export const MAIL_VIEWS = [...MAIL_FOLDERS, "starred", "all"] as const;
 export type MailView = (typeof MAIL_VIEWS)[number];
 
 export const MAIL_SUBJECT_MAX = 250;

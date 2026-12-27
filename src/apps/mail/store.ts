@@ -26,6 +26,7 @@ export interface MailUiState {
   setView: (v: MailView) => void;
   setQuery: (q: string) => void;
   openThread: (id: string | null) => void;
+  selectAll: (ids: string[], view: MailView, query: string) => void;
   toggleSelect: (id: string) => void;
   clearSelection: () => void;
   setDrawer: (open: boolean) => void;
@@ -38,7 +39,7 @@ let composerSeq = 0;
 /** UI state of one Mail window (each window instance gets its own store). */
 export function createMailStore() {
   return createStore<MailUiState>((set) => ({
-    view: "inbox",
+    view: "all",
     query: "",
     threadId: null,
     selection: [],
@@ -47,6 +48,7 @@ export function createMailStore() {
     setView: (view) => set({ view, threadId: null, selection: [], drawerOpen: false, query: "" }),
     setQuery: (query) => set({ query, threadId: null, selection: [] }),
     openThread: (threadId) => set({ threadId, selection: [] }),
+    selectAll: (ids, view, query) => set(s => s.selection.length && s.view === view && s.query === query ? {selection: ids} : s),
     toggleSelect: (id) => set((s) => ({ selection: s.selection.includes(id) ? s.selection.filter((x) => x !== id) : [...s.selection, id] })),
     clearSelection: () => set({ selection: [] }),
     setDrawer: (drawerOpen) => set({ drawerOpen }),

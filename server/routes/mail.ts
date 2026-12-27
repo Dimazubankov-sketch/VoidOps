@@ -43,7 +43,7 @@ export const mailRoutes: FastifyPluginAsync = async (app) => {
 
   app.post("/threads/actions", async (req) => {
     const body = parse(MailThreadActionSchema, req.body);
-    return mail.threadAction(req.auth!.userId, body.threadIds, body.action);
+    return mail.threadAction(req.auth!.userId, body.threadIds, body.action, body.view);
   });
 
   app.patch("/messages/:id", async (req) => {

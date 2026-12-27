@@ -81,6 +81,17 @@ test("Queue ownership, cancellation, spam cutoff, mute and delivery rules", asyn
   assert.equal((await mail.summary(a)).totals.scheduled, 0);
   assert.equal((await mail.summary(b)).unread.spam, 1);
   const id = (await mail.list(b, { view: "spam", limit: 10 })).items[0].id;
+  const all = async () => (await mail.list(b, { view: "all", limit: 10 })).items.map(item => item.id);
+  assert.deepEqual(await all(), []);
+  assert.equal((await mail.list(a, { view: "all", limit: 10 })).items.length, 1);
+  await mail.threadAction(b, [id], "inbox");
+  assert.deepEqual(await all(), [id]);
+  await mail.threadAction(b, [id], "archive", "all");
+  assert.deepEqual(await all(), []);
+  await mail.threadAction(b, [id], "inbox");
+  await mail.threadAction(b, [id], "trash", "all");
+  assert.deepEqual(await all(), []);
+  await mail.threadAction(b, [id], "restore");
   await mail.threadAction(b, [id], "inbox");
   assert.equal((await mail.summary(b)).unread.inbox, 1);
   await mail.threadAction(b, [id], "spam");
