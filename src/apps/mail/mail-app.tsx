@@ -1,6 +1,8 @@
+import {ReaderNav,ReaderBar} from "./parts"
+import {useReminders} from "./planner"
 import {Panels,Brand,AccountButton} from "./panels"
 import {useThreadList} from "./data"
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MailSearchBar } from "./search-mode";
 import { AnimatePresence, motion, useMotionValue } from "motion/react";
 import { RiArrowLeftSLine, RiCloseLine, RiPencilLine } from "@remixicon/react";
@@ -36,6 +38,7 @@ function MailShell() {
   const setView = useMail((s) => s.setView);
   const openThread = useMail((s) => s.openThread);
 
+  useReminders(useCallback((id:string)=>{setView("all");openThread(id)},[setView,openThread]))
   // Deep link (e.g. from a "new message" banner): open("mail", { params: { threadId } }).
   useEffect(() => {
     const id = win.params.threadId;
@@ -214,18 +217,11 @@ function MobileMail() {
             dragElastic={{ left: 0, right: 0.8 }}
             onDragEnd={(_, info) => (info.offset.x > 110 || info.velocity.x > 700) && openThread(null)}
           >
-            <WindowHeader>
-              <button onClick={() => openThread(null)} className="pressable -ml-1 flex h-10 items-center rounded-full pr-2 text-[16px] text-primary" data-testid="thread-back">
-                <RiArrowLeftSLine className="size-7" />
-                <FolderTitle />
-              </button>
-            </WindowHeader>
-            <div className="scroll-area flex-1">
-              <ThreadView threadId={threadId} key={threadId} />
+            <ReaderNav id={threadId}/>
+            <div key={threadId} className="reader scroll-area flex-1">
+              <ThreadView threadId={threadId}/>
             </div>
-            <div className="flex shrink-0 justify-center border-t px-2 py-1.5">
-              <SelectedThreadToolbar threadId={threadId} />
-            </div>
+            <ReaderBar key={"bar"+threadId} id={threadId}/>
           </motion.div>
         )}
       </AnimatePresence>

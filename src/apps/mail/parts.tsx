@@ -1,4 +1,6 @@
-import {More,Links} from "./panels"
+import {Bottom,Planner,remind} from "./planner"
+import {RiArrowLeftSLine,RiArrowUpSLine,RiArrowDownSLine,RiBookmarkFill,RiBookmarkLine,RiMoreFill,RiPrinterLine,RiUserFill} from "@remixicon/react"
+import {More,Links,useSenders,rule} from "./panels"
 import {RiSpam2Line,RiTimeLine} from "@remixicon/react"
 import {api} from "@/lib/api"
 import {queryClient,qk} from "@/lib/query"
@@ -444,6 +446,8 @@ function MessageCard({ message: m, defaultOpen }: { message: MailMessageDto; def
   const compose = useMail((s) => s.compose);
   const [open, setOpen] = useState(defaultOpen);
   const [showQuote, setShowQuote] = useState(false);
+  const mobile=useFormFactor()==="mobile"
+  const [details,expand]=useState(false)
   const own = m.isOwn;
   const fromName = own ? `${me.firstName} ${me.lastName}` : m.from.name ?? m.from.address;
 
@@ -481,7 +485,14 @@ function MessageCard({ message: m, defaultOpen }: { message: MailMessageDto; def
 
   return (
     <article className={cx("rounded-3xl border bg-surface transition-shadow", open ? "shadow-surface" : "hover:bg-surface-hover")} data-testid="message-card">
-      <button className="flex w-full items-start gap-3 px-5 pt-4 text-left" onClick={() => setOpen((o) => !o)} style={{ paddingBottom: open ? 0 : 16 }}>
+      {mobile?<><button className="sender" aria-expanded={details} onClick={()=>{if(!open)setOpen(true);else expand(!details)}}>
+      {m.from.system?<SystemSenderAvatar id={m.from.system} size={42}/>:<Avatar name={fromName} size={42}/>}
+      <span>{fromName}<small>{m.sentAt&&formatDate(m.sentAt,lang,{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})} <RiUserFill/>{m.recipients.length}{details?<RiArrowUpSLine/>:<RiArrowDownSLine/>}</small></span>
+      </button>
+      {details&&<div className="envelope">
+      {m.recipients.map(r=><div key={r.kind+r.address}><small>{r.kind==="to"?"Кому":r.kind==="cc"?"Копия":"Скрытая копия"}</small><span><Avatar name={r.name||r.address} size={26}/>{r.address}</span></div>)}
+      <small>Папка</small>{t(FOLDERS.find(f=>f.view===m.folder)?.label||m.folder)}
+      </div>}</>:(      <button className="flex w-full items-start gap-3 px-5 pt-4 text-left" onClick={() => setOpen((o) => !o)} style={{ paddingBottom: open ? 0 : 16 }}>
         {m.from.system ? <SystemSenderAvatar id={m.from.system} size={40} /> : <Avatar name={fromName} userId={own ? me.id : undefined} version={own ? me.avatarVersion : 0} size={40} />}
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
@@ -500,6 +511,7 @@ function MessageCard({ message: m, defaultOpen }: { message: MailMessageDto; def
           )}
         </div>
       </button>
+)}
       {open && (
         <div className="px-5 pb-4 pt-3">
           <div className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-text" data-selectable data-testid="message-body">
@@ -525,7 +537,7 @@ function MessageCard({ message: m, defaultOpen }: { message: MailMessageDto; def
               ))}
             </div>
           )}
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2" hidden={mobile}>
             <Button variant="secondary" size="sm" icon={<RiReplyLine className="size-4" />} onClick={() => reply("reply")} data-testid="reply">
               {t("mail.reply")}
             </Button>
@@ -553,4 +565,51 @@ function SystemSenderAvatar({ id, size }: { id: SystemSenderId; size: number }) 
       <img src={s.icon} alt={s.name} draggable={false} className="size-[70%] object-contain" />
     </span>
   );
+}
+
+export function ReaderNav({id}:{id:string}){
+ const view=useMail(s=>s.view),q=useMail(s=>s.query),open=useMail(s=>s.openThread)
+ const list=useThreadList(view,q)
+ const rows=list.data?.pages.flatMap(p=>p.items)??[]
+ const i=rows.findIndex(t=>t.id===id)
+ useEffect(()=>{if(i>=0&&i===rows.length-1&&list.hasNextPage&&!list.isFetchingNextPage)void list.fetchNextPage()},[i,rows.length,list.hasNextPage])
+ const run=useActionRunner()
+ function move(n:number){const item=rows[n];if(!item)return;open(item.id);if(item.unread)run([item.id],"read")}
+ return <header className="reader-nav"><button className="glass" aria-label="Назад" data-testid="thread-back" onClick={()=>open(null)}><RiArrowLeftSLine/></button>
+ <div className="glass"><button disabled={i<=0} aria-label="Предыдущее письмо" onClick={()=>move(i-1)}><RiArrowUpSLine/></button><button disabled={i<0||!rows[i+1]} aria-label="Следующее письмо" onClick={()=>move(i+1)}><RiArrowDownSLine/></button></div></header>
+}
+
+export function ReaderBar({id}:{id:string}){
+ const view=useMail(s=>s.view),open=useMail(s=>s.openThread),compose=useMail(s=>s.compose)
+ const thread=useThread(id,view).data,run=useActionRunner(),lang=useLanguage()
+ const [menu,set]=useState<"more"|"time"|"delete"|null>(null)
+ const senders=useSenders().data
+ const sent=thread?.messages.filter(m=>m.status==="sent")||[],last=sent.at(-1),star=sent.some(m=>m.starred)
+ if(!last)return null
+ async function respond(mode:"reply"|"forward"|"reply_all"){
+ set(null)
+ try{const d=await fetchComposeDefaults(last!.id,mode,lang);compose({to:d.to,cc:d.cc,subject:d.subject,body:d.body,replyToMessageId:d.replyToMessageId,forwardOfMessageId:d.forwardOfMessageId})}catch{toast({title:"Не удалось открыть редактор"})}
+ }
+ const sender=senders?.find(s=>s.address===last.from.address)
+ const close=()=>set(null)
+ return <><nav className="reader-bar">
+ <button onClick={()=>respond("reply")}><RiReplyLine/>Ответить</button>
+ <button onClick={()=>respond("forward")}><RiShareForwardLine/>Переслать</button>
+ <button aria-pressed={star} onClick={()=>run([id],star?"unstar":"star")}>{star?<RiBookmarkFill/>:<RiBookmarkLine/>}Важное</button>
+ <button onClick={()=>view==="trash"?set("delete"):run([id],"trash")}><RiDeleteBin6Line/>Удалить</button>
+ <button onClick={()=>set("more")}><RiMoreFill/>Ещё</button>
+ </nav>
+ {menu==="delete"&&<Bottom close={close} title="Удаление"><h2>Удалить переписку навсегда?</h2><footer><button onClick={close}>Отмена</button><button onClick={()=>run([id],"delete_forever")}>Удалить</button></footer></Bottom>}
+ {menu==="more"&&<Bottom close={close} title="Ещё"><div className="reader-more">
+ {view==="trash"?<button onClick={()=>run([id],"restore")}><RiArrowGoBackLine/>Восстановить</button>:<>
+ {["archive","spam"].includes(last.folder)?<button onClick={()=>run([id],"inbox")}><RiInboxLine/>Во входящие</button>:last.folder==="inbox"&&<button onClick={()=>run([id],"archive")}><RiArchiveLine/>В архив</button>}
+ <button onClick={()=>{run([id],"unread");open(null)}}><RiMailLine/>Не прочитано</button>
+ {last.recipients.length>1&&<button onClick={()=>respond("reply_all")}><RiReplyAllLine/>Ответить всем</button>}
+ <button onClick={()=>set("time")}><RiTimeLine/>Напомнить позже</button>
+ {sender&&!last.isOwn&&(["muted","blocked"] as const).map(field=><button key={field} onClick={()=>{close();void rule([sender.address],field,!sender[field]).then(()=>toast({title:"Правило сохранено"})).catch(()=>toast({title:"Не удалось сохранить правило"}))}}><RiUserFill/>{field==="muted"?(sender.muted?"Включить уведомления":"Выключить уведомления"):(sender.blocked?"Разблокировать":"Заблокировать отправителя")}</button>)}
+ {!last.isOwn&&last.folder!=="spam"&&<button onClick={()=>run([id],"spam")}><RiSpam2Line/>Это спам</button>}
+ </>}
+ <button onClick={()=>{close();setTimeout(()=>window.print(),150)}}><RiPrinterLine/>Распечатать</button>
+ </div></Bottom>}
+ {menu==="time"&&<Planner title="Напомнить позже" close={close} pick={at=>{remind(id,at);toast({title:"Напоминание сохранено"})}}/>}</>
 }

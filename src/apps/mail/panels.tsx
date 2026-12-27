@@ -40,6 +40,8 @@ const titles = {
   profile: "Аккаунт VoidOps",
   settings: "Настройки",
   help: "Справка",
+  privacy:"Политика конфиденциальности",
+  terms:"Условия пользования",
   subs: "Управление подписками",
   alerts: "Уведомления",
   personal: "Личная информация",
@@ -94,11 +96,11 @@ export function Links() {
 }
 const fail = () => toast({ title: "Не удалось сохранить изменения", tone: "danger" });
 const refresh = () => queryClient.invalidateQueries({ queryKey: qk.mail });
-async function rule(addresses: string[], field: "muted" | "blocked", value: boolean) {
+export async function rule(addresses: string[], field: "muted" | "blocked", value: boolean) {
   await api.post("/api/mail/rules", { addresses, field, value });
   await refresh();
 }
-function useSenders() {
+export function useSenders() {
   return useQuery({
     queryKey: ["mail", "senders"],
     queryFn: () => api.get<Sender[]>("/api/mail/senders"),
@@ -180,52 +182,10 @@ export function More({ ids, view, spam }: { ids: string[]; view: MailView; spam:
   );
 }
 
-export function Schedule({ send, disabled }: { send: (at: string) => void; disabled: boolean }) {
-  const [open, set] = useState(false),
-    [date, choose] = useState("");
-  const valid = Date.parse(date) > Date.now();
-  return (
-    <>
-      <button
-        aria-label="Запланировать отправку"
-        title="Запланировать отправку"
-        className="p-2 text-primary"
-        onClick={() => set(true)}
-      >
-        <RiTimeLine size={21} />
-      </button>
-      <Sheet open={open} onClose={() => set(false)} title="Запланировать отправку" centered top>
-        <label>
-          Дата и время <input className="vo-field" type="datetime-local" value={date} onChange={(e) => choose(e.target.value)} />
-        </label>
-        <p className="text-sm text-text-secondary">
-          {Intl.DateTimeFormat().resolvedOptions().timeZone} ·{" "}
-          {disabled
-            ? "Укажите получателя и дождитесь загрузки файлов"
-            : !valid
-              ? "Выберите время в будущем"
-              : "Местное время устройства"}
-        </p>
-        <button
-          className="vo-primary"
-          disabled={!valid || disabled}
-          onClick={() => {
-            if (Date.parse(date) > Date.now()) {
-              set(false);
-              send(new Date(date).toISOString());
-            }
-          }}
-        >
-          Запланировать
-        </button>
-      </Sheet>
-    </>
-  );
-}
 const faq = [
   [
     "Как запланировать отправку?",
-    "В новом письме укажите получателя, нажмите на часы внизу и выберите дату и время. В демо очередь обрабатывается, пока открыта почта, или при следующем запуске. На сервере вкладку можно закрыть.",
+    "В новом письме укажите получателя, нажмите на часы вверху, выберите дату и время и нажмите кнопку отправки. В демо очередь обрабатывается, пока открыта почта, или при следующем запуске. На сервере вкладку можно закрыть.",
   ],
   [
     "Как изменить время отправки?",
@@ -241,7 +201,7 @@ const faq = [
   ],
   [
     "Как восстановить письмо?",
-    "Откройте корзину, выберите письмо и нажмите стрелку восстановления. После окончательного удаления вернуть письмо нельзя.",
+    "Откройте корзину, откройте письмо и выберите «Ещё» → «Восстановить». После окончательного удаления вернуть письмо нельзя.",
   ],
   [
     "Как отключить рассылку?",
@@ -508,8 +468,23 @@ export function Panels() {
                     <p>{answer}</p>
                   </details>
                 ))}
+              <h3>Документы</h3>
+              <div className="vo-group">{row("privacy",RiFileTextLine,"")}{row("terms",RiFileTextLine,"")}</div>
             </>
           )}
+          {page==="privacy"&&<>
+            <h3>Данные почты</h3>
+            <p>{online?"Сервер хранит сообщения, адреса, вложения, черновики и расписание для доставки писем. Ключи текущих сеансов хранятся во вкладке браузера.":"Демо хранит имена, адреса, хеши паролей, письма, черновики и вложения в этом браузере. Письма доступны локальным ящикам на этом устройстве. Дата рождения и пол не сохраняются."}</p>
+            <h3>Настройки и диктовка</h3>
+            <p>Настройки и напоминания сохраняются на устройстве. Диктовка запускается по нажатию на микрофон. Браузер может передавать голос своему сервису распознавания.</p>
+            <h3>Удаление</h3><p>Удалённые письма остаются в корзине до окончательного удаления. Очистка данных сайта удалит локальные настройки и демо-ящики. Копии у получателей на сервере сохранятся.</p>
+          </>}
+          {page==="terms"&&<>
+            <h3>Как работает VoidOps</h3><p>Почта предназначена для обмена сообщениями между внутренними ящиками. Доставка на внешние адреса недоступна.</p>
+            <p>{online?"Храните ключ доступа в тайне.":"В демо используйте вымышленные данные и отдельный тестовый пароль. Запланированные письма обрабатываются при работе приложения или после его повторного открытия."} Напоминания появляются в открытом приложении.</p>
+            <h3>Правила использования</h3><p>Не рассылайте спам, вредоносные файлы и чужие личные данные без разрешения. Сохраняйте резервные копии важных материалов.</p>
+          </>
+          }
           {["alerts", "subs", "access"].includes(page) && (
             <>
               <p>

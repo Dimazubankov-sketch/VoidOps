@@ -246,7 +246,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--primary);
+  outline: none;
   outline-offset: 2px;
 }
 
@@ -299,7 +299,7 @@ button {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.vx-dock-field:focus-within { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.vx-dock-field:focus-within { border-color: color-mix(in srgb, var(--text-secondary) 45%, transparent); }
 
 /*
  * System UI graphics (app icons, the dock, widgets, logos, decorative art) are
@@ -420,7 +420,7 @@ button {cursor:pointer}
   --search-bg: #f3f2f8;
   --search-bg-focus: #ffffff;
   --search-border: rgba(98, 84, 170, 0.14);
-  --search-border-focus: color-mix(in srgb, var(--primary) 46%, transparent);
+  --search-border-focus: color-mix(in srgb, var(--text-secondary) 46%, transparent);
   --search-text: var(--text);
   --search-placeholder: #8f8aa6;
   --search-icon: #8a82aa;

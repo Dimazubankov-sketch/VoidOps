@@ -138,7 +138,7 @@ export function RecipientField({
               commit(pasted);
             }
           }}
-          placeholder={value.length ? "" : t("mail.recipientHint", { domain })}
+          placeholder=""
           className="h-8 min-w-[120px] flex-1 truncate bg-transparent text-[15px] outline-none placeholder:text-text-tertiary"
           autoCapitalize="none"
           autoCorrect="off"

@@ -1,4 +1,5 @@
-import {Schedule} from "./panels"
+import {Planner,Dictate,remind} from "./planner"
+import {RiNotification3Line,RiTimeLine,RiSendPlane2Line} from "@remixicon/react"
 import {api} from "@/lib/api"
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
@@ -40,6 +41,8 @@ function ComposerInner({ initial }: { initial: ComposerState }) {
   const ff = useFormFactor();
   const close = useMail((s) => s.closeComposer);
   const openThread = useMail((s) => s.openThread);
+  const [picker,pick]=useState<"time"|"bell"|null>(null)
+  const [scheduled,schedule]=useState(""),[follow,bell]=useState("")
   const [to, setTo] = useState(initial.to);
   const [cc, setCc] = useState(initial.cc);
   const [bcc, setBcc] = useState(initial.bcc);
@@ -205,6 +208,7 @@ function ComposerInner({ initial }: { initial: ComposerState }) {
         return
       }
       const r = await draftsApi.send(id);
+      if(follow)remind(r.threadId,follow);
       toast({ title: t("mail.sent.toast"), tone: "success" });
       void queryClient.invalidateQueries({ queryKey: qk.mail });
       close();
@@ -247,62 +251,55 @@ function ComposerInner({ initial }: { initial: ComposerState }) {
       <span className="text-danger">{t("error.network")}</span>
     ) : null;
 
-  const title = subject.trim() || t("mail.compose");
+  const submit=()=> {
+    if(scheduled && Date.parse(scheduled)<=Date.now())return setError("Выберите новое время отправки")
+    if(follow && Date.parse(follow)<=Date.now())return setError("Выберите новое время напоминания")
+    void send(scheduled||undefined)
+  }
   const mobile = ff === "mobile";
 
   return (
     <motion.div
       className={cx(
         "z-40 flex flex-col overflow-hidden bg-surface",
-        mobile ? "absolute inset-0" : "absolute bottom-0 right-6 w-[min(600px,calc(100%-48px))] rounded-t-[22px] border border-b-0 shadow-window",
+        mobile ? "absolute inset-x-0 bottom-0 vo-compose" : "absolute bottom-0 right-6 w-[min(600px,calc(100%-48px))] rounded-t-[22px] border border-b-0 shadow-window",
       )}
-      style={mobile ? undefined : { height: collapsed ? 52 : "min(640px, calc(100% - 24px))" }}
+      style={mobile ? undefined : { height: collapsed ? 68 : "min(640px, calc(100% - 24px))" }}
       initial={mobile ? { y: "100%" } : { y: 40, opacity: 0 }}
       animate={mobile ? { y: 0 } : { y: 0, opacity: 1 }}
       exit={mobile ? { y: "100%" } : { y: 40, opacity: 0 }}
       transition={{ duration: 0.3, ease: EASE }}
       data-testid="composer"
     >
-      <div className={cx("flex h-[52px] shrink-0 items-center gap-2 px-3", !mobile && "cursor-default bg-surface-secondary/70")} onDoubleClick={() => !mobile && setCollapsed((c) => !c)}>
-        {mobile ? (
-          <IconButton label={t("common.close")} onClick={minimizeOrClose}>
-            <RiCloseLine className="size-6" />
-          </IconButton>
-        ) : null}
-        <div className="min-w-0 flex-1 truncate pl-1 text-[15px] font-semibold">{title}</div>
-        <div className="text-[12px] text-text-tertiary" data-testid="draft-status">
-          {status}
+      <header className="writer">
+        <button className="glass" aria-label="Закрыть" onClick={minimizeOrClose}><RiCloseLine/></button>
+        <span className="sr-only" data-testid="draft-status">{status}</span>
+        {!mobile&&<button aria-label="Свернуть или развернуть" onClick={()=>setCollapsed(!collapsed)}>{collapsed?<RiArrowUpSLine/>:<RiArrowDownSLine/>}</button>}
+        <div className="glass">
+         <button aria-label="Прикрепить файл" data-testid="composer-attach" onClick={()=>setChooser(true)}><RiAttachment2/></button>
+         <button aria-label="Напомнить о письме" aria-pressed={!!follow} onClick={()=>scheduled?setError("Сначала отмените выбор времени отправки"):pick("bell")}><RiNotification3Line/></button>
+         <button aria-label="Запланировать отправку" aria-pressed={!!scheduled} onClick={()=>follow?setError("Сначала отмените напоминание"):pick("time")}><RiTimeLine/></button>
         </div>
-        {!mobile && (
-          <>
-            <IconButton label={collapsed ? t("os.restore") : t("os.minimize")} size="sm" onClick={() => setCollapsed((c) => !c)}>
-              {collapsed ? <RiArrowUpSLine className="size-5" /> : <RiArrowDownSLine className="size-5" />}
-            </IconButton>
-            <IconButton label={t("common.close")} size="sm" onClick={minimizeOrClose}>
-              <RiCloseLine className="size-5" />
-            </IconButton>
-          </>
-        )}
-        {mobile && (
-          <Button size="sm" onClick={()=>send()} loading={sending} disabled={!hasRecipients || uploading} icon={<RiSendPlane2Fill className="size-4" />} data-testid="composer-send">
-            {t("mail.send")}
-          </Button>
-        )}
-      </div>
+        <button className="glass" aria-label={scheduled?"Запланировать":"Отправить"} disabled={!hasRecipients||sending||uploading} onClick={submit} data-testid="composer-send">{sending?<Spinner/>:<RiSendPlane2Line/>}</button>
+      </header>
+      {picker&&<Planner title={picker==="bell"?"Напомнить о письме":"Отложить отправку"} close={()=>pick(null)} pick={at=>{
+        if(picker==="time"){schedule(at);bell("")}else{bell(at);schedule("")}
+      }}/>}
       {!collapsed && (
         <>
+          {(scheduled||follow)&&<button className="plan-note" onClick={()=>{schedule("");bell("");setError(null)}}>{scheduled?"Отправка":"Напоминание в VoidOps"} · {new Date(scheduled||follow).toLocaleString("ru",{dateStyle:"short",timeStyle:"short"})} ×</button>}
           <div className="px-4">
             <RecipientField
               label={t("mail.to")}
               value={to}
               onChange={setTo}
               invalid={invalid}
-              autoFocus={!initial.replyToMessageId && !to.length}
+              autoFocus={!mobile && !initial.replyToMessageId && !to.length}
               testId="composer-to"
               trailing={
-                !showCc && (
-                  <button type="button" className="whitespace-nowrap rounded-lg px-1.5 text-[13px] font-medium text-primary hover:bg-primary-soft" onClick={() => setShowCc(true)} data-testid="composer-show-cc">
-                    {t("mail.addCcBcc")}
+                (
+                  <button type="button" className="whitespace-nowrap rounded-lg px-1.5 text-[13px] font-medium text-primary hover:bg-primary-soft" aria-label="Копия и скрытая копия" aria-expanded={showCc} onClick={() => setShowCc(!showCc)} data-testid="composer-show-cc">
+                    {showCc?<RiArrowUpSLine/>:<RiArrowDownSLine/>}
                   </button>
                 )
               }
@@ -326,7 +323,7 @@ function ComposerInner({ initial }: { initial: ComposerState }) {
             value={body}
             onChange={(e) => setBody(e.target.value)}
             onSelect={(e) => (caret.current = e.currentTarget.selectionStart)}
-            placeholder={t("mail.bodyPlaceholder")}
+            placeholder=""
             className="scroll-area min-h-0 flex-1 resize-none bg-transparent px-4 py-3 text-[15px] leading-relaxed outline-none placeholder:text-text-tertiary"
             data-testid="composer-body"
           />
@@ -336,16 +333,7 @@ function ComposerInner({ initial }: { initial: ComposerState }) {
               <Notice tone="danger">{error}</Notice>
             </div>
           )}
-          <div className="flex shrink-0 items-center gap-2 border-t px-4 py-3">
-            {!mobile && (
-              <Button onClick={()=>send()} loading={sending} disabled={!hasRecipients || uploading} icon={<RiSendPlane2Fill className="size-4" />} data-testid="composer-send">
-                {sending ? t("mail.sending") : t("mail.send")}
-              </Button>
-            )}
-            <Schedule send={send} disabled={!hasRecipients||sending||uploading}/>
-            <IconButton label={t("mail.attach")} onClick={() => setChooser(true)} data-testid="composer-attach">
-              <RiAttachment2 className="size-5" />
-            </IconButton>
+          <div className="writer-foot">
             <IconButton label={t("mail.link.insert")} onClick={() => setLinking(true)} data-testid="composer-link">
               <RiLink className="size-5" />
             </IconButton>
@@ -369,10 +357,10 @@ function ComposerInner({ initial }: { initial: ComposerState }) {
               }}
               data-testid="composer-file-input"
             />
-            <div className="flex-1" />
             <IconButton label={t("mail.discard")} onClick={discard} data-testid="composer-discard">
               <RiDeleteBinLine className="size-5" />
             </IconButton>
+            <Dictate insert={text=>setBody(b=>b+(b?" ":"")+text)}/>
           </div>
         </>
       )}
